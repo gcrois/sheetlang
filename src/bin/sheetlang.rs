@@ -137,10 +137,7 @@ fn render_bshow(coords: &[interpreter::Coord], engine: &Engine) {
         return;
     }
 
-    let coords_2d: Vec<(i32, i32)> = coords
-        .iter()
-        .filter_map(|c| c.as_2d())
-        .collect();
+    let coords_2d: Vec<(i32, i32)> = coords.iter().filter_map(|c| c.as_2d()).collect();
     if coords_2d.is_empty() {
         println!("(empty)");
         return;
@@ -157,7 +154,10 @@ fn render_bshow(coords: &[interpreter::Coord], engine: &Engine) {
     let height = (max_row - min_row + 1) as usize;
     let mut grid = vec![vec![false; width]; height];
 
-    let tensor = engine.tensors.get(&engine.active).expect("active tensor missing");
+    let tensor = engine
+        .tensors
+        .get(&engine.active)
+        .expect("active tensor missing");
     for coord in coords {
         let (col, row) = match coord.as_2d() {
             Some(v) => v,

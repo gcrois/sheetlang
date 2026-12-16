@@ -76,11 +76,9 @@ where
             .then(
                 just(Token::Colon)
                     .ignore_then(select! { Token::Int(n) => n as i32 })
-                    .or_not()
+                    .or_not(),
             )
-            .map(|((start, end), step)| {
-                CellRange { start, end, step }
-            })
+            .map(|((start, end), step)| CellRange { start, end, step })
             .boxed();
 
         let open_range = just(Token::Colon)
@@ -135,8 +133,14 @@ where
         let rel_ref = just(Token::At)
             .ignore_then(coord_spec.clone())
             .try_map(|specs, span| {
-                if specs.iter().any(|s| matches!(s, IndexSpec::Range(None, _) | IndexSpec::Range(_, None))) {
-                    return Err(Rich::custom(span, "Relative ranges require explicit start and end"));
+                if specs
+                    .iter()
+                    .any(|s| matches!(s, IndexSpec::Range(None, _) | IndexSpec::Range(_, None)))
+                {
+                    return Err(Rich::custom(
+                        span,
+                        "Relative ranges require explicit start and end",
+                    ));
                 }
                 let all_single = specs.iter().all(|s| matches!(s, IndexSpec::Single(_)));
                 if all_single {
@@ -219,17 +223,19 @@ where
             .map(|(args, body)| Expr::Lambda(args, Box::new(body)))
             .boxed();
 
-        let cell_range_expr = cell_range
-            .clone()
-            .map(Expr::CellRange)
-            .boxed();
+        let cell_range_expr = cell_range.clone().map(Expr::CellRange).boxed();
 
         let effect_cmd = select! { Token::Ident(s) if s == "effect" => () }
             .ignore_then(
                 command_parser_with_expr(expr.clone())
-                    .delimited_by(just(Token::LBrace), just(Token::RBrace))
+                    .delimited_by(just(Token::LBrace), just(Token::RBrace)),
             )
-            .map(|cmd| Expr::Effect(Box::new(Effect::Command { origin: None, command: Box::new(cmd) })))
+            .map(|cmd| {
+                Expr::Effect(Box::new(Effect::Command {
+                    origin: None,
+                    command: Box::new(cmd),
+                }))
+            })
             .boxed();
 
         let atom = choice((
@@ -266,43 +272,48 @@ where
             .map(PostfixOp::Member)
             .boxed();
 
-        let postfix = atom.foldl(
-            choice((call_op, index_op, member_op)).repeated(),
-            |lhs, op| match op {
-                PostfixOp::Call(args) => Expr::Call(Box::new(lhs), args),
-                PostfixOp::Index(idx) => Expr::Index(Box::new(lhs), Box::new(idx)),
-                PostfixOp::Member(id) => Expr::Member(Box::new(lhs), id),
-            },
-        )
-        .boxed();
+        let postfix = atom
+            .foldl(
+                choice((call_op, index_op, member_op)).repeated(),
+                |lhs, op| match op {
+                    PostfixOp::Call(args) => Expr::Call(Box::new(lhs), args),
+                    PostfixOp::Index(idx) => Expr::Index(Box::new(lhs), Box::new(idx)),
+                    PostfixOp::Member(id) => Expr::Member(Box::new(lhs), id),
+                },
+            )
+            .boxed();
 
         let unary = choice((just(Token::Minus).to(Op::Sub), just(Token::Not).to(Op::Not)))
             .repeated()
             .foldr(postfix, |op, rhs| Expr::Unary(op, Box::new(rhs)))
             .boxed();
 
-        let product = unary.clone().foldl(
-            choice((
-                just(Token::Star).to(Op::Mul),
-                just(Token::Slash).to(Op::Div),
-            ))
-            .then(unary)
-            .repeated(),
-            |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
-        )
-        .boxed();
+        let product = unary
+            .clone()
+            .foldl(
+                choice((
+                    just(Token::Star).to(Op::Mul),
+                    just(Token::Slash).to(Op::Div),
+                ))
+                .then(unary)
+                .repeated(),
+                |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
+            )
+            .boxed();
 
-        let sum = product.clone().foldl(
-            choice((
-                just(Token::Plus).to(Op::Add),
-                just(Token::Minus).to(Op::Sub),
-                just(Token::Backslash).to(Op::Remove),
-            ))
-            .then(product)
-            .repeated(),
-            |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
-        )
-        .boxed();
+        let sum = product
+            .clone()
+            .foldl(
+                choice((
+                    just(Token::Plus).to(Op::Add),
+                    just(Token::Minus).to(Op::Sub),
+                    just(Token::Backslash).to(Op::Remove),
+                ))
+                .then(product)
+                .repeated(),
+                |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
+            )
+            .boxed();
 
         let range = sum
             .clone()
@@ -311,27 +322,31 @@ where
             })
             .boxed();
 
-        let compare = range.clone().foldl(
-            choice((
-                just(Token::EqEq).to(Op::Eq),
-                just(Token::NotEq).to(Op::Neq),
-                just(Token::Gt).to(Op::Gt),
-                just(Token::Lt).to(Op::Lt),
-                select! { Token::Ident(s) if s == "in" => () }.to(Op::In),
-            ))
-            .then(range)
-            .repeated(),
-            |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
-        )
-        .boxed();
-
-        let logical = compare.clone().foldl(
-            choice((just(Token::And).to(Op::And), just(Token::Or).to(Op::Or)))
-                .then(compare)
+        let compare = range
+            .clone()
+            .foldl(
+                choice((
+                    just(Token::EqEq).to(Op::Eq),
+                    just(Token::NotEq).to(Op::Neq),
+                    just(Token::Gt).to(Op::Gt),
+                    just(Token::Lt).to(Op::Lt),
+                    select! { Token::Ident(s) if s == "in" => () }.to(Op::In),
+                ))
+                .then(range)
                 .repeated(),
-            |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
-        )
-        .boxed();
+                |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
+            )
+            .boxed();
+
+        let logical = compare
+            .clone()
+            .foldl(
+                choice((just(Token::And).to(Op::And), just(Token::Or).to(Op::Or)))
+                    .then(compare)
+                    .repeated(),
+                |lhs, (op, rhs)| Expr::Binary(Box::new(lhs), op, Box::new(rhs)),
+            )
+            .boxed();
 
         let if_expr = select! { Token::Ident(s) if s == "if" => () }
             .ignore_then(expr.clone())
@@ -346,47 +361,56 @@ where
 
         let conditional = if_expr.or(logical).boxed();
 
-        let abs_coord_spec = just(Token::Hash)
-            .ignore_then(coord_spec.clone())
-            .boxed();
+        let abs_coord_spec = just(Token::Hash).ignore_then(coord_spec.clone()).boxed();
 
-        let rel_coord = just(Token::At)
-            .ignore_then(coord_vec.clone())
-            .boxed();
+        let rel_coord = just(Token::At).ignore_then(coord_vec.clone()).boxed();
 
         let all_coords = just(Token::Hash)
-            .ignore_then(just(Token::LBracket).ignore_then(just(Token::Star)).then_ignore(just(Token::RBracket)))
+            .ignore_then(
+                just(Token::LBracket)
+                    .ignore_then(just(Token::Star))
+                    .then_ignore(just(Token::RBracket)),
+            )
             .boxed();
 
         let tensor_all_coords = select! { Token::Ident(s) => s }
             .then_ignore(just(Token::Hash))
-            .then(just(Token::LBracket).ignore_then(just(Token::Star)).then_ignore(just(Token::RBracket)))
+            .then(
+                just(Token::LBracket)
+                    .ignore_then(just(Token::Star))
+                    .then_ignore(just(Token::RBracket)),
+            )
             .map(|(name, _)| name)
             .boxed();
 
         let assign = choice((
             // Input range assignment: "A1:A5 := 10"
-            cell_range.clone()
+            cell_range
+                .clone()
                 .then_ignore(just(Token::ColonEq))
                 .then(conditional.clone())
                 .map(|(range, val)| Expr::InputRangeAssign(range, Box::new(val))),
             // Input all-cells assignment: "tensor#[*] := expr"
-            tensor_all_coords.clone()
+            tensor_all_coords
+                .clone()
                 .then_ignore(just(Token::ColonEq))
                 .then(conditional.clone())
                 .map(|(name, val)| Expr::InputAssignAll(Some(name), Box::new(val))),
             // Input all-cells assignment: "#[*] := expr"
-            all_coords.clone()
+            all_coords
+                .clone()
                 .then_ignore(just(Token::ColonEq))
                 .then(conditional.clone())
                 .map(|(_, val)| Expr::InputAssignAll(None, Box::new(val))),
             // Input relative assignment: "@[dx,dy] := expr"
-            rel_coord.clone()
+            rel_coord
+                .clone()
                 .then_ignore(just(Token::ColonEq))
                 .then(conditional.clone())
                 .map(|(coords, val)| Expr::InputAssignRel(coords, Box::new(val))),
             // Input absolute assignment (with ranges): "#[0,0] := 10" or "#[4:6,2] := 1"
-            abs_coord_spec.clone()
+            abs_coord_spec
+                .clone()
                 .then_ignore(just(Token::ColonEq))
                 .then(conditional.clone())
                 .map(|(specs, val)| {
@@ -410,27 +434,32 @@ where
                 .then(conditional.clone())
                 .map(|(id, val)| Expr::InputAssign(id, Box::new(val))),
             // Try range assignment first: "A1:A5 = 10"
-            cell_range.clone()
+            cell_range
+                .clone()
                 .then_ignore(just(Token::Eq))
                 .then(conditional.clone())
                 .map(|(range, val)| Expr::RangeAssign(range, Box::new(val))),
             // All-cells assignment: "tensor#[*] = expr"
-            tensor_all_coords.clone()
+            tensor_all_coords
+                .clone()
                 .then_ignore(just(Token::Eq))
                 .then(conditional.clone())
                 .map(|(name, val)| Expr::AssignAll(Some(name), Box::new(val))),
             // All-cells assignment: "#[*] = expr"
-            all_coords.clone()
+            all_coords
+                .clone()
                 .then_ignore(just(Token::Eq))
                 .then(conditional.clone())
                 .map(|(_, val)| Expr::AssignAll(None, Box::new(val))),
             // Relative assignment: "@[dx,dy] = expr"
-            rel_coord.clone()
+            rel_coord
+                .clone()
                 .then_ignore(just(Token::Eq))
                 .then(conditional.clone())
                 .map(|(coords, val)| Expr::AssignRel(coords, Box::new(val))),
             // Absolute assignment (with ranges): "#[0,0] = 10" or "#[4:6,2] = 1"
-            abs_coord_spec.clone()
+            abs_coord_spec
+                .clone()
                 .then_ignore(just(Token::Eq))
                 .then(conditional.clone())
                 .map(|(specs, val)| {

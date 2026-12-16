@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Media lab · SheetLang</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">▦ SheetLang</a> / <strong>Media lab</strong
+      ><a href="../puzzles/">Libraries & puzzles ↗</a>
+    </header>
+    <main>
+      <section class="line">
+        <h1>Signal bench</h1>
+        <select id="preset" aria-label="Patch">
+          <option>Echo print</option>
+          <option>Paper cut</option>
+          <option>Soft focus</option>
+          <option>Afterglow</option>
+          <option>Light organ</option></select
+        ><button id="reset">Reset</button>
+      </section>
+      <div class="bench">
+        <section class="sheet">
+          <div class="line">
+            <select id="mode" aria-label="Evaluation mode">
+              <option value="immediate">Immediate</option>
+              <option value="temporal">Temporal</option></select
+            ><b id="time"></b><button id="step">Step</button><button id="run">Pause</button>
+          </div>
+          <div id="imports">import</div>
+          <div id="cells"></div>
+          <p id="status" role="status">Starting SheetLang…</p>
+          <div class="notes">
+            <b>Light organ</b> · Choose this patch and enable Sound. A3 scans a row per beat. The brighter
+            the row, the higher the note.
+          </div>
+          <div class="notes">
+            <b>Try it</b> · Edit a formula and press Enter. Set B1 to <code>etch(A1)</code> or try
+            <code>glow(negative(A1))</code>. Set B2 to <code>speaker(180+A3*5,30)</code>. Click Sound to
+            listen.
+          </div>
+          <details>
+            <summary>How this sheet works</summary>
+            <p>
+              Every frame supplies a 32 × 24 luminance matrix and 64 signed samples. A1–A4 are your patch.
+              B1 drives a 3 × 3 convolution on the display. B2 drives a sine oscillator. No formula can turn
+              a device on.
+            </p>
+            <p>
+              Immediate resolves dependencies in one frame. Temporal reads the last frame, so feedback like
+              <code>=(A3*3+level(A2))/4</code> works in A3. Step while paused to see the delay. Changing
+              mode or imports restarts the clock.
+            </p>
+            <p>
+              Duplicate a module in <a href="../puzzles/">Night Shift</a> and save it, then reload to select
+              it in the import row. Formulas run locally; use small, trusted inputs.
+            </p>
+          </details>
+        </section>
+        <section class="monitor">
+          <div class="line"><b>B1 · Display</b><span id="engine"></span></div>
+          <div id="screen"></div>
+          <canvas width="480" height="65" id="wave"></canvas>
+          <div class="line"><b>B2 · Synth</b><span id="tone">Muted</span></div>
+        </section>
+      </div>
+      <section class="line" id="devices">
+        <strong>Local devices</strong><button id="camera">Camera</button><button id="microphone">Mic</button
+        ><button id="sound">Sound</button><button id="stop">Stop all</button>
+      </section>
+      <p>
+        Inputs are synthetic until you enable capture. Nothing is recorded or uploaded. Switching tabs stops
+        devices.
+      </p>
+      <p id="permission" role="status"></p>
+    </main>
+    <script type="module" src="lab.mjs"></script>
+  </body>
+</html>

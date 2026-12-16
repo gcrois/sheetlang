@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SheetLang · Playground</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="group name">
+      <svg class="mark" viewBox="0 0 23 23" fill="currentColor" aria-hidden="true"><path d="M8 0h7v7H8zM16 8h7v7h-7zM0 16h7v7H0zM8 16h7v7H8zM16 16h7v7h-7z"/></svg>
+      <strong>SheetLang</strong><span class="slash">/</span>
+      <select id="example" aria-label="Example sheet">
+        <optgroup label="SheetLang · Rust / WASM" id="coreExamples">
+          <option value="loom">Self-mending loom</option>
+          <option value="echo">Time reversal</option>
+        </optgroup>
+        <optgroup label="Editable worksheets ↗">
+          <option value="studio">Control room · HTML / React / GLSL</option>
+          <option value="ring">Chroma loop · Torus</option>
+          <option value="globe">Polar lights · Sphere</option>
+        </optgroup>
+        <optgroup label="Sandbox · JavaScript">
+          <option value="helix">Helix</option>
+          <option value="bloom">Polar bloom</option>
+          <option value="tank">Ripple tank</option>
+          <option value="migration">Migration</option>
+          <option value="life">Life garden</option>
+          <option value="gun">Glider gun</option>
+          <option value="delay">Delay lines</option>
+          <option value="blank">Blank sheet</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="group transport">
+      <button id="play" title="Play or pause (Space)"></button>
+      <button id="step" title="Step one tick (.)" aria-label="Step one tick"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 4v12l9-6zM14 4h2v12h-2z"/></svg></button>
+      <select id="speed" aria-label="Ticks per second"><option value="1">1 Hz</option><option value="2">2 Hz</option><option value="4" selected>4 Hz</option><option value="8">8 Hz</option><option value="16">16 Hz</option><option value="30">30 Hz</option></select>
+      <span class="counter">t = <span id="tick">0</span></span>
+    </div>
+    <div class="group actions">
+      <button id="undo" title="Return to before your last edit (⌘/Ctrl Z)" aria-label="Undo edit" disabled><svg viewBox="0 0 20 20"><path d="m7 4-5 5 5 5M2 9h10a5 5 0 0 1 5 5v2"/></svg></button>
+      <a href="./#demos">Demos ↗</a>
+      <a href="puzzles/?sheet=signal">Live sheets ↗</a>
+      <a href="puzzles/" title="Night Shift · 11 spreadsheet puzzles">Puzzles ↗</a>
+      <button id="source" hidden>Source</button>
+      <button id="reset" title="Restore this example">Reset</button>
+      <button id="clear" title="Erase live cells, keep formulas">Clear</button>
+    </div>
+  </header>
+  <nav aria-label="Painting tools">
+    <div class="group lenses">
+      <button id="state" title="Edit values (S)">State</button>
+      <button id="formula" title="Edit rules (F)">Formula</button>
+    </div>
+    <div class="group" id="brushes"></div>
+    <div class="group" id="coreTools" hidden>
+      <span id="engine">WASM</span><button id="dial"></button><span id="action"></span>
+    </div>
+    <div class="inspect"><span id="address"></span><span id="value"></span><span class="fx">ƒx</span><span id="expression"></span></div>
+  </nav>
+  <canvas tabindex="0" aria-label="Live sheet. Arrow keys move, Enter paints, Delete erases, Space toggles playback."></canvas>
+  <footer>
+    <div class="group geometry">
+      <select id="topology" aria-label="Sheet topology" title="Change boundaries without restarting">
+        <option value="infinite">Infinite</option><option value="finite">Finite</option>
+        <option value="torus">Torus</option><option value="sphere">Sphere</option>
+      </select>
+      <button id="dimensions" title="Resize sheet"></button>
+      <div class="group lenses" id="views" aria-label="Projection">
+        <button id="flat" title="Show the planar sheet (U)">Planar</button>
+        <button id="fold" title="Show the folded surface (U)">3D</button>
+      </div>
+      <button id="embedding" hidden title="Edit the SheetLang embedding function"></button>
+      <span class="group stats"><i></i><span id="population"></span></span>
+    </div>
+    <span id="hint"></span>
+    <div class="group zoom">
+      <button id="frame" title="Frame live cells and painted rules (1)" aria-label="Frame content"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/><circle cx="10" cy="10" r="2"/></svg></button>
+      <button id="minus" aria-label="Zoom out">−</button>
+      <button id="fit" title="Return to the starting view (0)">100%</button>
+      <button id="plus" aria-label="Zoom in">+</button>
+    </div>
+  </footer>
+  <dialog id="embeddingDialog">
+    <form id="embeddingForm">
+      <strong>Embedding · render</strong>
+      <p>Map each corner <code>(u,v)</code> in degrees from −180 to 180 to <code>[x,y,z]</code>. Radius 1000 is one unit. This changes only the shape, not which cells are neighbors.</p>
+      <label>ƒ <input id="mapping" required spellcheck="false" aria-label="Embedding formula"></label>
+      <p>Try <code>torus</code>, <code>sphere</code>, <code>tube(180)</code> or <code>(u,v) => torus(u,v+2*u)</code>.</p>
+      <output id="mappingError"></output>
+      <div class="group"><button type="button" id="cancelMapping">Cancel</button><button id="mapApply">Apply</button></div>
+    </form>
+  </dialog>
+  <dialog id="programDialog">
+    <div class="group"><strong id="filename"></strong><button id="closeSource">Close</button></div>
+    <p id="sourceInfo"></p>
+    <textarea id="script" aria-label="SheetLang source" spellcheck="false" autocapitalize="off"></textarea>
+    <output id="scriptError"></output>
+    <div class="group"><button id="original">Restore original</button><button id="run">Run from start</button></div>
+  </dialog>
+  <dialog id="resizeDialog">
+    <form id="shape">
+      <strong>Sheet size</strong>
+      <div class="group">
+        <label>Columns <input type="number" id="cols" min="4" max="128" required></label>
+        <label>Rows <input type="number" id="rows" min="4" max="96" required></label>
+      </div>
+      <p>Resizing crops cells outside the new sheet. You can undo it.</p>
+      <div class="group"><button type="button" id="cancel">Cancel</button><button id="apply">Resize</button></div>
+    </form>
+  </dialog>
+  <script src="grid.js"></script>
+  <script src="view.js"></script>
+  <script src="sheet.js"></script>
+  <script src="surface.js"></script>
+  <script src="core.js"></script>
+  <script src="controls.js"></script>
+</body>
+</html>

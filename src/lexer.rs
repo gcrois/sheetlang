@@ -75,8 +75,26 @@ pub enum Token {
     Ident(String),
 
     // String literals "hello"
-    #[regex(r#""([^"\\]|\\t|\\u|\\n|\\")*""#, |lex| lex.slice().trim_matches('"').to_string())]
+    #[regex(r#""([^"\\]|\\["\\nrt])*""#, |lex| string_literal(lex.slice()))]
     Str(String),
+}
+
+fn string_literal(source: &str) -> String {
+    let mut chars = source[1..source.len() - 1].chars();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        out.push(if c == '\\' {
+            match chars.next().unwrap() {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                escaped => escaped,
+            }
+        } else {
+            c
+        });
+    }
+    out
 }
 
 impl fmt::Display for Token {

@@ -1,0 +1,100 @@
+import std
+A1 = "gauge"
+B1 = (x,top,hue) => __paint(x,[1,top,hue])
+C1 = gauge(62,100,160)
+D1 = "Horizontal meter with a numeric readout. Hue is in degrees."
+
+A2 = "scope"
+B2 = (xs,hue) => __paint(xs,[2,hue])
+C2 = scope([0,2,3,-4,3,1],180)
+D2 = "Draw the waveform of a PCM block or a numeric array."
+
+A3 = "bars"
+B3 = (xs,top,hue) => __paint(xs,[3,top,hue])
+C3 = bars([3,8,6,4,9,5],10,220)
+D3 = "Display an array as vertical bars with a common ceiling."
+
+A4 = "vane"
+B4 = (x,angle,hue) => __paint(x,[4,angle,hue])
+C4 = vane(32,45,180)
+D4 = "Point a luminous needle at an angle in degrees. Preserve x."
+
+A5 = "tile"
+B5 = (x,size,hue) => __paint(x,[5,clamp(size,0,100),hue])
+C5 = tile(8,80,325)
+D5 = "Paint a disc with a diameter in percent of the cell. Preserve x."
+
+A6 = "photo"
+B6 = (frame) => __paint(frame,[6])
+C6 = photo
+D6 = "Show a full-resolution RGBA frame inside a cell."
+
+A7 = "swatch"
+B7 = (x,hue,lightness) => __paint(x,[7,hue,clamp(lightness,0,100)])
+C7 = swatch(6,210,70)
+D7 = "Fill the cell with a color. Lightness ranges from 0 to 100."
+
+A8 = "html"
+B8 = (x,markup,css) => __paint(x,["html",markup,css])
+C8 = html(42,"<b>{{value}}</b>","b { color: coral }")
+D8 = "Draw markup with scoped styles. Use {{value}} for text and var(--value) in CSS."
+
+A9 = "fragment"
+B9 = (markup,css) => [markup,css]
+C9 = fragment("<i>Hz</i>","i { color: teal }")
+D9 = "Pair HTML and CSS so you can pass both to other cells before drawing."
+
+A10 = "stitch"
+B10 = (a,b) => fragment(a[0]+b[0],a[1]+b[1])
+C10 = stitch(fragment("<b>{{value}}</b>","b { color: coral }"),C9)
+D10 = "Combine two fragments, preserving markup and stylesheet order."
+
+A11 = "present"
+B11 = (x,part) => html(x,part[0],part[1])
+C11 = present(440,C10)
+D11 = "Render a fragment with x while other cells still read x."
+
+A12 = "shader"
+B12 = (x,source) => __paint(x,["shader",source,""])
+C12 = shader(2,"return vec4(uv,0.5+0.5*cos(time*value),1.0);")
+D12 = "GLSL fragment body returning vec4. Inputs: uv, resolution, value and time in seconds."
+
+A13 = "react"
+B13 = (x,source,css) => __paint(x,["react",source,css])
+C13 = react(42,"return h('b',null,value);","b { color: teal }")
+D13 = "React component body with value, React and h (createElement). Use trusted code only."
+
+A14 = "sine"
+B14 = (degrees) => __sin(degrees)
+C14 = sine(30)
+D14 = "Sine of an angle in degrees, scaled to ±1000."
+
+A15 = "cosine"
+B15 = (degrees) => sine(degrees+90)
+C15 = cosine(60)
+D15 = "Cosine in thousandths."
+
+A16 = "revolve"
+B16 = (u,r,y) => [r*sine(u)/1000,y,r*cosine(u)/1000]
+C16 = revolve(90,750,100)
+D16 = "Spin radius r and height y around the vertical axis by u degrees."
+
+A17 = "tube"
+B17 = (thickness,u,v) => revolve(u,1000-thickness+thickness*cosine(v)/1000,thickness*sine(v)/1000)
+C17 = tube(300,90,180)
+D17 = "A ring with an adjustable cross section. Pass tube(250) to embed for a thin ring."
+
+A18 = "torus"
+B18 = (u,v) => tube(300,u,v)
+C18 = torus(0,90)
+D18 = "Both edges meet: u turns around the ring, v turns around its tube."
+
+A19 = "sphere"
+B19 = (u,v) => revolve(u,cosine(v/2),sine(v/2))
+C19 = sphere(0,-180)
+D19 = "Longitude u revolves around the poles. Latitude is half of v."
+
+A20 = "embed"
+B20 = (cells,shape) => __paint(cells,["surface",shape])
+C20 = embed([[30,60],[90,120]],sphere)
+D20 = "Fold a matrix of hues with (u,v) => [x,y,z]. Both angles span -180 to 180. Radius 1000 is one unit. References still read the matrix."

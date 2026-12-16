@@ -1,6 +1,6 @@
 pub use crate::ast::{Command, EffectsCommand};
 use crate::ast::{Effect, Expr, Value};
-use crate::interpreter::{Engine, Coord};
+use crate::interpreter::{Coord, Engine};
 use crate::lexer::Token;
 use chumsky::prelude::*;
 
@@ -8,6 +8,9 @@ impl Command {
     fn base_name(&self) -> &'static str {
         match self {
             Command::Alloc { .. } => "alloc",
+            Command::Mode(_) => "mode",
+            Command::Import(_) => "import",
+            Command::Fork(..) => "fork",
             Command::Use { .. } => "use",
             Command::View { .. } => "view",
             Command::SetInput { .. } => "set",
@@ -26,6 +29,9 @@ impl Command {
     pub fn syntax(&self) -> String {
         match self {
             Command::Alloc { .. } => "alloc <name> [dims]".to_string(),
+            Command::Mode(_) => "mode immediate|temporal".into(),
+            Command::Import(_) => "import <name>".into(),
+            Command::Fork(..) => "fork <source> <name>".into(),
             Command::Use { .. } => "use <name>".to_string(),
             Command::View { .. } => "view axes [a,b] offset [o0,o1,...]".to_string(),
             Command::SetInput { .. } => "set A1 <literal>".to_string(),
@@ -61,6 +67,9 @@ impl Command {
     pub fn description(&self) -> &'static str {
         match self {
             Command::Alloc { .. } => "Allocate a new tensor with a shape",
+            Command::Mode(_) => "Recalculate on edits or step on ticks",
+            Command::Import(_) => "Bind a library in this engine",
+            Command::Fork(..) => "Duplicate a library without rebinding it",
             Command::Use { .. } => "Switch the active tensor",
             Command::View { .. } => "Configure the active 2D view (axes/offset)",
             Command::SetInput { .. } => "Set an input value (no formula), applied immediately",
@@ -76,16 +85,30 @@ impl Command {
             Command::Encode => "Generate shareable URL from command history",
             Command::Exit => "Exit the CLI",
             Command::Eval(Expr::Assign(_, _)) => "Set a formula for a single cell",
-            Command::Eval(Expr::AssignRel(_, _)) => "Set a formula relative to the origin (effects only)",
-            Command::Eval(Expr::AssignAbs(_, _)) => "Set a formula for a single cell (absolute tensor coord)",
+            Command::Eval(Expr::AssignRel(_, _)) => {
+                "Set a formula relative to the origin (effects only)"
+            }
+            Command::Eval(Expr::AssignAbs(_, _)) => {
+                "Set a formula for a single cell (absolute tensor coord)"
+            }
             Command::Eval(Expr::AssignAbsRange(_, _)) => "Set a formula for a tensor coord range",
             Command::Eval(Expr::AssignAll(_, _)) => "Set a formula for all cells in a tensor",
             Command::Eval(Expr::RangeAssign(_, _)) => "Set a formula for a range of cells",
-            Command::Eval(Expr::InputAssign(_, _)) => "Set a state value for a single cell (immediate)",
-            Command::Eval(Expr::InputAssignRel(_, _)) => "Set a state value relative to origin (effects only)",
-            Command::Eval(Expr::InputAssignAbs(_, _)) => "Set a state value for a single cell (absolute tensor coord)",
-            Command::Eval(Expr::InputAssignAbsRange(_, _)) => "Set state values for a tensor coord range",
-            Command::Eval(Expr::InputAssignAll(_, _)) => "Set state values for all cells in a tensor",
+            Command::Eval(Expr::InputAssign(_, _)) => {
+                "Set a state value for a single cell (immediate)"
+            }
+            Command::Eval(Expr::InputAssignRel(_, _)) => {
+                "Set a state value relative to origin (effects only)"
+            }
+            Command::Eval(Expr::InputAssignAbs(_, _)) => {
+                "Set a state value for a single cell (absolute tensor coord)"
+            }
+            Command::Eval(Expr::InputAssignAbsRange(_, _)) => {
+                "Set state values for a tensor coord range"
+            }
+            Command::Eval(Expr::InputAssignAll(_, _)) => {
+                "Set state values for all cells in a tensor"
+            }
             Command::Eval(Expr::InputRangeAssign(_, _)) => "Set state values for a range of cells",
             Command::Eval(_) => "Evaluate an expression",
         }
@@ -94,6 +117,9 @@ impl Command {
     pub fn examples(&self) -> Vec<&'static str> {
         match self {
             Command::Alloc { .. } => vec!["alloc sheet [10, 10]"],
+            Command::Mode(_) => vec!["mode immediate", "mode temporal"],
+            Command::Import(_) => vec!["import audio"],
+            Command::Fork(..) => vec!["fork dsp remix"],
             Command::Use { .. } => vec!["use sheet"],
             Command::View { .. } => vec!["view axes [0,1] offset [0,0]"],
             Command::SetInput { .. } => vec!["set A1 42", "set B2 \"hi\""],
@@ -124,32 +150,70 @@ impl Command {
     /// Get help text for all command types (one instance of each)
     pub fn all_command_types() -> Vec<Command> {
         vec![
-            Command::Alloc { name: "sheet".to_string(), shape: vec![10, 10] },
-            Command::Use { name: "sheet".to_string() },
-            Command::View { axes: Some(vec![0, 1]), offset: Some(vec![0, 0]) },
-            Command::SetInput { target: "A1".to_string(), value: Expr::Literal(Value::Int(0)) },
+            Command::Alloc {
+                name: "sheet".to_string(),
+                shape: vec![10, 10],
+            },
+            Command::Mode("immediate".into()),
+            Command::Import("matrix".into()),
+            Command::Fork("std".into(), "custom".into()),
+            Command::Use {
+                name: "sheet".to_string(),
+            },
+            Command::View {
+                axes: Some(vec![0, 1]),
+                offset: Some(vec![0, 0]),
+            },
+            Command::SetInput {
+                target: "A1".to_string(),
+                value: Expr::Literal(Value::Int(0)),
+            },
             Command::Effects(EffectsCommand::Pending),
             Command::Tick(None),
             Command::Show(None),
             Command::BShow(None),
             Command::Demo(Some(1)),
-            Command::Eval(Expr::Assign("A1".to_string(), Box::new(Expr::Literal(crate::ast::Value::Int(0))))),
-            Command::Eval(Expr::AssignRel(vec![0, 0], Box::new(Expr::Literal(crate::ast::Value::Int(0))))),
-            Command::Eval(Expr::AssignAbs(vec![0, 0], Box::new(Expr::Literal(crate::ast::Value::Int(0))))),
-            Command::Eval(Expr::AssignAbsRange(
-                vec![crate::ast::IndexSpec::Range(Some(0), Some(1)), crate::ast::IndexSpec::Single(0)],
-                Box::new(Expr::Literal(crate::ast::Value::Int(0)))
+            Command::Eval(Expr::Assign(
+                "A1".to_string(),
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
             )),
-            Command::Eval(Expr::AssignAll(None, Box::new(Expr::Literal(crate::ast::Value::Int(0))))),
+            Command::Eval(Expr::AssignRel(
+                vec![0, 0],
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
+            )),
+            Command::Eval(Expr::AssignAbs(
+                vec![0, 0],
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
+            )),
+            Command::Eval(Expr::AssignAbsRange(
+                vec![
+                    crate::ast::IndexSpec::Range(Some(0), Some(1)),
+                    crate::ast::IndexSpec::Single(0),
+                ],
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
+            )),
+            Command::Eval(Expr::AssignAll(
+                None,
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
+            )),
             Command::Eval(Expr::RangeAssign(
                 crate::ast::CellRange {
-                    start: crate::ast::CellCoord { col: "A".to_string(), row: 1 },
-                    end: crate::ast::CellCoord { col: "C".to_string(), row: 3 },
+                    start: crate::ast::CellCoord {
+                        col: "A".to_string(),
+                        row: 1,
+                    },
+                    end: crate::ast::CellCoord {
+                        col: "C".to_string(),
+                        row: 3,
+                    },
                     step: None,
                 },
                 Box::new(Expr::Literal(crate::ast::Value::Int(0))),
             )),
-            Command::Eval(Expr::InputAssign("A1".to_string(), Box::new(Expr::Literal(crate::ast::Value::Int(0))))),
+            Command::Eval(Expr::InputAssign(
+                "A1".to_string(),
+                Box::new(Expr::Literal(crate::ast::Value::Int(0))),
+            )),
             Command::Help,
             Command::Encode,
             Command::Exit,
@@ -240,31 +304,47 @@ impl Command {
     }
 
     pub fn execute_with_origin(self, engine: &mut Engine, origin: Option<&Coord>) -> CommandResult {
+        let report = |result: Result<(), String>| {
+            CommandResult::Output(match result {
+                Ok(()) => "OK".into(),
+                Err(e) => format!("Error: {e}"),
+            })
+        };
         match self {
-            Command::Alloc { name, shape } => {
-                match engine.alloc_tensor(&name, shape) {
-                    Ok(()) => CommandResult::Output(format!("Allocated tensor '{}'", name)),
-                    Err(e) => CommandResult::Output(format!("Error: {}", e)),
-                }
+            Command::Mode(mode) => report(match mode.as_str() {
+                "immediate" => engine.set_immediate(true),
+                "temporal" => engine.set_immediate(false),
+                _ => Err("Expected immediate or temporal".into()),
+            }),
+            Command::Import(name) => report(engine.import_library(&name)),
+            Command::Fork(from, name) => report(engine.fork_library(&from, &name)),
+            Command::Eval(_) if engine.tensors[&engine.active].sealed => {
+                report(engine.writable(&engine.active))
             }
+            Command::Alloc { name, shape } => match engine.alloc_tensor(&name, shape) {
+                Ok(()) => CommandResult::Output(format!("Allocated tensor '{}'", name)),
+                Err(e) => CommandResult::Output(format!("Error: {}", e)),
+            },
 
-            Command::Use { name } => {
-                match engine.use_tensor(&name) {
-                    Ok(()) => CommandResult::Output(format!("Active tensor set to '{}'", name)),
-                    Err(e) => CommandResult::Output(format!("Error: {}", e)),
-                }
-            }
+            Command::Use { name } => match engine.use_tensor(&name) {
+                Ok(()) => CommandResult::Output(format!("Active tensor set to '{}'", name)),
+                Err(e) => CommandResult::Output(format!("Error: {}", e)),
+            },
 
             Command::View { axes, offset } => {
                 let mut out = Vec::new();
                 if let Some(axes) = axes {
                     if axes.len() != 2 {
-                        return CommandResult::Output("Error: view axes must have length 2".to_string());
+                        return CommandResult::Output(
+                            "Error: view axes must have length 2".to_string(),
+                        );
                     }
                     let a0 = axes[0] as isize;
                     let a1 = axes[1] as isize;
                     if a0 < 0 || a1 < 0 {
-                        return CommandResult::Output("Error: view axes must be non-negative".to_string());
+                        return CommandResult::Output(
+                            "Error: view axes must be non-negative".to_string(),
+                        );
                     }
                     match engine.set_view_axes([a0 as usize, a1 as usize]) {
                         Ok(()) => out.push(format!("View axes set to [{}, {}]", a0, a1)),
@@ -273,7 +353,14 @@ impl Command {
                 }
                 if let Some(offset) = offset {
                     match engine.set_view_offset(offset.clone()) {
-                        Ok(()) => out.push(format!("View offset set to [{}]", offset.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","))),
+                        Ok(()) => out.push(format!(
+                            "View offset set to [{}]",
+                            offset
+                                .iter()
+                                .map(|n| n.to_string())
+                                .collect::<Vec<_>>()
+                                .join(",")
+                        )),
                         Err(e) => return CommandResult::Output(format!("Error: {}", e)),
                     }
                 }
@@ -295,36 +382,34 @@ impl Command {
                 }
             }
 
-            Command::Effects(cmd) => {
-                match cmd {
-                    EffectsCommand::Auto(n) => {
-                        engine.effect_auto_budget = n;
-                        CommandResult::Output(format!("Effect auto budget set to {}", n))
-                    }
-                    EffectsCommand::Run(limit) => {
-                        let pending = engine.pending_effects_len();
-                        let limit = limit.unwrap_or(pending);
-                        let results = run_effects(engine, limit);
-                        let executed = results.len();
-                        let remaining = engine.pending_effects_len();
-                        let summary = CommandResult::Output(format!(
-                            "Executed {} effect(s). Pending: {}",
-                            executed, remaining
-                        ));
-                        if results.is_empty() {
-                            summary
-                        } else {
-                            let mut out = results;
-                            out.push(summary);
-                            CommandResult::Batch(out)
-                        }
-                    }
-                    EffectsCommand::Pending => {
-                        let pending = engine.pending_effects_len();
-                        CommandResult::Output(format!("Pending effects: {}", pending))
+            Command::Effects(cmd) => match cmd {
+                EffectsCommand::Auto(n) => {
+                    engine.effect_auto_budget = n;
+                    CommandResult::Output(format!("Effect auto budget set to {}", n))
+                }
+                EffectsCommand::Run(limit) => {
+                    let pending = engine.pending_effects_len();
+                    let limit = limit.unwrap_or(pending);
+                    let results = run_effects(engine, limit);
+                    let executed = results.len();
+                    let remaining = engine.pending_effects_len();
+                    let summary = CommandResult::Output(format!(
+                        "Executed {} effect(s). Pending: {}",
+                        executed, remaining
+                    ));
+                    if results.is_empty() {
+                        summary
+                    } else {
+                        let mut out = results;
+                        out.push(summary);
+                        CommandResult::Batch(out)
                     }
                 }
-            }
+                EffectsCommand::Pending => {
+                    let pending = engine.pending_effects_len();
+                    CommandResult::Output(format!("Pending effects: {}", pending))
+                }
+            },
 
             Command::Help => CommandResult::Output(Self::format_help()),
 
@@ -402,7 +487,8 @@ impl Command {
                         .iter()
                         .filter_map(|s| Coord::from_str(s))
                         .collect();
-                    let mut entries: Vec<(Coord, Coord, Value, Option<Expr>, Option<Value>)> = Vec::new();
+                    let mut entries: Vec<(Coord, Coord, Value, Option<Expr>, Option<Value>)> =
+                        Vec::new();
                     for coord2d in coords {
                         let nd = match engine.map_view_coord(&coord2d) {
                             Ok(c) => c,
@@ -428,7 +514,11 @@ impl Command {
                         }
                     });
 
-                    let mut out = format!("Current State (range {}:{}):\n", range.start.to_string(), range.end.to_string());
+                    let mut out = format!(
+                        "Current State (range {}:{}):\n",
+                        range.start.to_string(),
+                        range.end.to_string()
+                    );
                     for (_coord2d, nd, val, formula, input) in entries {
                         let label = nd.to_string();
                         out.push_str(&format!("{}\n", format_line(label, val, formula, input)));
@@ -436,7 +526,8 @@ impl Command {
                     out
                 } else {
                     let coords = engine.get_all_coords_in_view();
-                    let mut entries: Vec<(Coord, Coord, Value, Option<Expr>, Option<Value>)> = Vec::new();
+                    let mut entries: Vec<(Coord, Coord, Value, Option<Expr>, Option<Value>)> =
+                        Vec::new();
                     for coord2d in coords {
                         let nd = match engine.map_view_coord(&coord2d) {
                             Ok(c) => c,
@@ -520,7 +611,10 @@ impl Command {
                                             engine.set_formula_coord(coord, item_expr.clone());
                                             count += 1;
                                         } else {
-                                            engine.set_formula_coord(coord, Expr::Literal(Value::Empty));
+                                            engine.set_formula_coord(
+                                                coord,
+                                                Expr::Literal(Value::Empty),
+                                            );
                                             count += 1;
                                         }
                                     }
@@ -558,11 +652,10 @@ impl Command {
                     Expr::AssignRel(coords, body) => {
                         let origin = match origin {
                             Some(coord) => coord,
-                            None => {
-                                return CommandResult::Output(
-                                    "Error: Relative assignment requires an origin (use inside effect)".to_string(),
-                                )
-                            }
+                            None => return CommandResult::Output(
+                                "Error: Relative assignment requires an origin (use inside effect)"
+                                    .to_string(),
+                            ),
                         };
                         let target = origin.offset(&coords);
                         let label = target.to_string();
@@ -687,7 +780,10 @@ impl Command {
                         let mut count = 0;
                         let active = engine.active.clone();
                         for coord in coords {
-                            if engine.set_state_coord_in(&active, coord, value.clone()).is_ok() {
+                            if engine
+                                .set_state_coord_in(&active, coord, value.clone())
+                                .is_ok()
+                            {
                                 count += 1;
                             }
                         }
@@ -720,7 +816,10 @@ impl Command {
                         let coords = all_coords_for_shape(&shape);
                         let mut count = 0;
                         for coord in coords {
-                            if engine.set_state_coord_in(&tensor_name, coord, value.clone()).is_ok() {
+                            if engine
+                                .set_state_coord_in(&tensor_name, coord, value.clone())
+                                .is_ok()
+                            {
                                 count += 1;
                             }
                         }
@@ -872,8 +971,12 @@ fn eval_literal(expr: &Expr) -> Result<Value, String> {
                 }
                 crate::ast::Op::Not => Ok(Value::Bool(!is_truthy(&l))),
                 crate::ast::Op::Remove => match (l, r) {
-                    (Value::Array(items), rhs) => Ok(Value::Array(items.into_iter().filter(|v| v != &rhs).collect())),
-                    (Value::Set(items), rhs) => Ok(Value::Set(items.into_iter().filter(|v| v != &rhs).collect())),
+                    (Value::Array(items), rhs) => Ok(Value::Array(
+                        items.into_iter().filter(|v| v != &rhs).collect(),
+                    )),
+                    (Value::Set(items), rhs) => Ok(Value::Set(
+                        items.into_iter().filter(|v| v != &rhs).collect(),
+                    )),
                     _ => Err("Invalid types for '\\'".to_string()),
                 },
                 crate::ast::Op::In => match (l, r) {
@@ -924,16 +1027,19 @@ fn expand_index_spec(
             let end = match end {
                 Some(v) => v,
                 None => {
-                    let size = dim_size.ok_or_else(|| {
-                        "Open-ended slices require a tensor shape".to_string()
-                    })?;
+                    let size = dim_size
+                        .ok_or_else(|| "Open-ended slices require a tensor shape".to_string())?;
                     if size <= 0 {
                         return Ok(Vec::new());
                     }
                     size - 1
                 }
             };
-            let (a, b) = if start <= end { (start, end) } else { (end, start) };
+            let (a, b) = if start <= end {
+                (start, end)
+            } else {
+                (end, start)
+            };
             Ok((a..=b).collect())
         }
     }

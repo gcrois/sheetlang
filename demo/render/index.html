@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Render · SheetLang</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">SheetLang</a><span>/</span><b>render</b>
+      <nav aria-label="Renderer demos"></nav>
+    </header>
+    <main>
+      <h1 id="title">Render library</h1>
+      <p id="description"></p>
+      <div class="workbench">
+        <section class="stage">
+          <div class="line"><b>D1</b><code id="formula"></code></div>
+          <div id="preview"></div>
+          <label class="line" for="input"
+            ><b>A1</b><input type="range" min="0" max="100" id="input" /><output
+              id="reading"
+              for="input"
+            ></output
+          ></label>
+          <div class="line"><b>E1</b><code>=D1 * 2</code><output id="result"></output></div>
+        </section>
+        <section class="edit">
+          <div id="tabs"></div>
+          <label id="label" for="source"></label>
+          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" id="source"></textarea>
+          <div class="line">
+            <button id="reset">Reset page</button><button id="apply">Apply · ⌘/Ctrl ↵</button>
+          </div>
+        </section>
+      </div>
+      <div role="status" id="status"></div>
+      <p>
+        Each B cell stores a string. C and D cells are SheetLang formulas. Apply updates all edited cells;
+        other cells read D1’s value, not its drawing. Edits last until you leave this page. Only run code you
+        trust.
+      </p>
+    </main>
+    <script type="module" src="app.mjs"></script>
+  </body>
+</html>

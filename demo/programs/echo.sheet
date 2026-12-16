@@ -1,0 +1,41 @@
+// Loschmidt echo. Two bits per position, not a stack of saved frames.
+alloc echo [52,30,2]
+#[*] := 0
+
+// Draw TIME on plane 0. Plane 1 starts dark.
+#[8:14,10,0] := 1
+#[11,10:19,0] := 1
+#[17:23,10,0] := 1
+#[20,10:19,0] := 1
+#[17:23,19,0] := 1
+#[26,10:19,0] := 1
+#[32,10:19,0] := 1
+#[27,11,0] := 1
+#[28,12,0] := 1
+#[29,13,0] := 1
+#[30,12,0] := 1
+#[31,11,0] := 1
+#[35,10:19,0] := 1
+#[35:41,10,0] := 1
+#[35:40,14,0] := 1
+#[35:41,19,0] := 1
+
+// A clock and direction flag, outside the neighborhood of either plane.
+#[53,0,0] := 0
+#[53,1,0] := 0
+
+// F is a nonlinear neighborhood rule. XOR its output with the other bit.
+// The same closure runs on either plane. Try changing the set below.
+#[53,2,0] = (other) => if ((sum(@[-1:1,-1:1,0]) in {1,2,5,7}) != (other == 1)) then 1 else 0
+tick
+
+// Flip direction after 36 steps. Every formula sees the previous tick.
+#[53,0,0] = if #[53,1,0] then @[0,0,0] - 1 else @[0,0,0] + 1
+#[53,1,0] = if #[53,0,0] == 35 then 1 else if #[53,0,0] == 1 then 0 else @[0,0,0]
+
+// Forward: (A,B) -> (F(A) XOR B, A)
+// Reverse: (A,B) -> (B, F(B) XOR A)
+#[0:51,0:29,0] = if #[53,1,0] then @[0,0,1] else #[53,2,0](@[0,0,1])
+#[0:51,0:29,1] = if #[53,1,0] then #[53,2,0](@[0,0,-1]) else @[0,0,-1]
+
+// Step with tick. At the turn, try flipping one bit on plane 0.

@@ -1,17 +1,28 @@
-use wasm_bindgen::prelude::*;
+use crate::ast::{Expr, IndexSpec, Value};
 use crate::interpreter::{Coord, Engine};
-use crate::parser::parser;
 use crate::lexer::Token;
-use crate::ast::{Expr, IndexSpec};
+use crate::parser::parser;
+use chumsky::input::Stream;
 use chumsky::Parser;
 use logos::Logos;
-use chumsky::input::Stream;
 use serde::Serialize;
 use std::collections::HashSet;
+use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct Sheet {
     engine: Engine,
+}
+
+impl Sheet {
+    fn output(&self, cell: &str) -> Option<&Value> {
+        let coord = self.engine.map_view_coord(&Coord::from_str(cell)?).ok()?;
+        self.engine
+            .tensors
+            .get(&self.engine.active)?
+            .state_curr
+            .get(&coord)
+    }
 }
 
 #[wasm_bindgen]
@@ -23,6 +34,140 @@ impl Sheet {
         }
     }
 
+    pub fn library_source(name: &str) -> Option<String> {
+        crate::stdlib::source(name).map(str::to_owned)
+    }
+
+    /// Publish both inputs as one frame. Devices and permissions stay in the host.
+    pub fn media_frame(
+        &mut self,
+        width: usize,
+        image: &[u8],
+        waveform: &[i32],
+    ) -> Result<(), String> {
+        use crate::ast::Value::{Array, Int};
+        if width == 0 || image.len() % width != 0 {
+            return Err("Invalid frame size".into());
+        }
+        self.engine.ports.insert(
+            0,
+            Array(
+                image
+                    .chunks(width)
+                    .map(|row| Array(row.iter().map(|&x| Int(x.into())).collect()))
+                    .collect(),
+            ),
+        );
+        self.engine
+            .ports
+            .insert(1, Array(waveform.iter().map(|&x| Int(x.into())).collect()));
+        self.engine.refresh_immediate();
+        Ok(())
+    }
+
+    /// Native blocks have separate ports from the small integer matrix demos.
+    pub fn audio_block(&mut self, samples: &[f32], rate: u32) -> Result<(), String> {
+        if !(8000..=384000).contains(&rate)
+            || samples.is_empty()
+            || samples.len() > 262144
+            || !samples.iter().all(|v| v.is_finite())
+        {
+            return Err("Invalid audio block".into());
+        }
+        self.engine
+            .ports
+            .insert(2, Value::Sound(crate::media::Signal::new(samples, rate)));
+        self.engine.refresh_immediate();
+        Ok(())
+    }
+
+    pub fn video_frame(&mut self, width: usize, rgba: &[u8]) -> Result<(), String> {
+        if width == 0 || width > rgba.len() / 4 || rgba.len() % (4 * width) != 0 {
+            return Err("Invalid RGBA frame".into());
+        }
+        self.engine.ports.insert(
+            3,
+            Value::Picture(crate::media::Frame {
+                width,
+                rgba: rgba.into(),
+            }),
+        );
+        self.engine.refresh_immediate();
+        Ok(())
+    }
+
+    pub fn cell_style(&self, cell: &str) -> Option<Vec<i32>> {
+        match self.output(cell)? {
+            Value::Painted(_, crate::media::Style::Canvas(style)) => Some(style.clone()),
+            Value::Painted(_, crate::media::Style::Surface(_)) => Some(vec![8]),
+            _ => None,
+        }
+    }
+
+    /// Sample one shared corner per grid vertex, including both sides of each seam.
+    pub fn surface_vertices(
+        &self,
+        cell: &str,
+        cols: usize,
+        rows: usize,
+    ) -> Result<Vec<f32>, String> {
+        use Value::{Array, Closure, Int, Painted};
+        if !(1..=128).contains(&cols) || !(1..=96).contains(&rows) {
+            return Err("Surface must fit within 128 × 96 cells".into());
+        }
+        let shape = match self.output(cell) {
+            Some(Painted(_, crate::media::Style::Surface(f))) => f.as_ref(),
+            Some(f @ Closure { .. }) => f,
+            _ => return Err("Expected a surface function".into()),
+        };
+        let coord = self
+            .engine
+            .map_view_coord(&Coord::from_str(cell).unwrap())?;
+        let angle = |i: usize, n: usize| Int(((360 * i + n / 2) / n) as i64 - 180);
+        let mut points = Vec::with_capacity(3 * (rows + 1) * (cols + 1));
+        for y in 0..=rows {
+            for x in 0..=cols {
+                let args = vec![angle(x, cols), angle(y, rows)];
+                let p =
+                    self.engine
+                        .apply_call(shape.clone(), args, Some(&coord), &self.engine.active);
+                if let Array(xyz) = p {
+                    if let [Int(a), Int(b), Int(c)] = xyz.as_slice() {
+                        points.extend([a, b, c].map(|n| *n as f32 / 1000.));
+                        continue;
+                    }
+                }
+                return Err("Shape must return three integer coordinates [x,y,z]".into());
+            }
+        }
+        Ok(points)
+    }
+
+    pub fn cell_renderer(&self, cell: &str) -> Option<Vec<String>> {
+        match self.output(cell)? {
+            Value::Painted(_, crate::media::Style::Program(program)) => Some(program.to_vec()),
+            _ => None,
+        }
+    }
+
+    pub fn cell_audio(&self, cell: &str) -> Option<Vec<f32>> {
+        match self.output(cell)?.plain() {
+            Value::Sound(block) => Some(block.samples.to_vec()),
+            _ => None,
+        }
+    }
+
+    pub fn cell_pixels(&self, cell: &str) -> Option<Vec<u8>> {
+        match self.output(cell)?.plain() {
+            Value::Picture(frame) => Some(frame.rgba.to_vec()),
+            _ => None,
+        }
+    }
+
+    pub fn standard_library_source() -> String {
+        crate::stdlib::SOURCE.to_string()
+    }
+
     pub fn set_formula(&mut self, cell: &str, input: &str) -> Result<(), String> {
         let token_iter = Token::lexer(input)
             .spanned()
@@ -31,13 +176,13 @@ impl Sheet {
         let token_stream = chumsky::input::Stream::from_iter(token_iter);
 
         match parser().parse(token_stream).into_result() {
-            Ok(expr) => {
-                self.engine.set_formula(cell, expr)
-            }
-            Err(errs) => {
-                Err(format!("Parse error: {:?}", errs))
-            }
+            Ok(expr) => self.engine.set_formula(cell, expr),
+            Err(errs) => Err(format!("Parse error: {:?}", errs)),
         }
+    }
+
+    pub fn clear_cell(&mut self, cell: &str) -> Result<(), String> {
+        self.engine.clear_cell(cell)
     }
 
     pub fn tick(&mut self) {
@@ -56,20 +201,20 @@ impl Sheet {
     }
 
     pub fn get_value(&self, cell: &str) -> String {
-         if let Some(coord2d) = crate::interpreter::Coord::from_str(cell) {
-             if let Ok(coord) = self.engine.map_view_coord(&coord2d) {
-                 if let Some(tensor) = self.engine.tensors.get(&self.engine.active) {
-                     return tensor
-                         .state_curr
-                         .get(&coord)
-                         .map(|v| v.to_string())
-                         .unwrap_or_else(|| "empty".to_string());
-                 }
-             }
-             "empty".to_string()
-         } else {
-             "error".to_string()
-         }
+        if let Some(coord2d) = crate::interpreter::Coord::from_str(cell) {
+            if let Ok(coord) = self.engine.map_view_coord(&coord2d) {
+                if let Some(tensor) = self.engine.tensors.get(&self.engine.active) {
+                    return tensor
+                        .state_curr
+                        .get(&coord)
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|| "empty".to_string());
+                }
+            }
+            "empty".to_string()
+        } else {
+            "error".to_string()
+        }
     }
 
     pub fn get_all_values(&self) -> String {
@@ -224,7 +369,10 @@ impl Sheet {
                     input,
                     has_formula: formula_expr.is_some(),
                     has_input: active.inputs.contains_key(&mapped),
-                    emits_effect: formula_expr.as_ref().map(expr_may_emit_effect).unwrap_or(false),
+                    emits_effect: formula_expr
+                        .as_ref()
+                        .map(expr_may_emit_effect)
+                        .unwrap_or(false),
                 });
             }
         }
@@ -301,13 +449,7 @@ impl Sheet {
         let mut dependent_tokens = HashSet::new();
         for (coord, expr) in &active.formulas {
             let mut deps = HashSet::new();
-            collect_dependencies(
-                expr,
-                &self.engine,
-                &self.engine.active,
-                coord,
-                &mut deps,
-            );
+            collect_dependencies(expr, &self.engine, &self.engine.active, coord, &mut deps);
             if deps.contains(&(self.engine.active.clone(), mapped.clone())) {
                 dependent_tokens.insert(coord_token(coord));
             }
@@ -339,7 +481,10 @@ impl Sheet {
             input: input.clone(),
             has_formula: formula_expr.is_some(),
             has_input: input.is_some(),
-            emits_effect: formula_expr.as_ref().map(expr_may_emit_effect).unwrap_or(false),
+            emits_effect: formula_expr
+                .as_ref()
+                .map(expr_may_emit_effect)
+                .unwrap_or(false),
             from_input: input.is_some(),
             dependencies,
             dependents,
@@ -352,7 +497,10 @@ impl Sheet {
     pub fn ui_active_state(&self) -> JsValue {
         let tensor = match self.engine.tensors.get(&self.engine.active) {
             Some(t) => t,
-            None => return serde_wasm_bindgen::to_value(&Vec::<UiStateEntry>::new()).unwrap_or(JsValue::NULL),
+            None => {
+                return serde_wasm_bindgen::to_value(&Vec::<UiStateEntry>::new())
+                    .unwrap_or(JsValue::NULL)
+            }
         };
 
         let mut out: Vec<UiStateEntry> = tensor
@@ -378,7 +526,9 @@ impl Sheet {
 
         // Skip lines with no tokens (e.g., comment-only lines) - return empty output
         if lexed.is_empty() {
-            let result = CommandResult::Output { text: String::new() };
+            let result = CommandResult::Output {
+                text: String::new(),
+            };
             return serde_wasm_bindgen::to_value(&result).unwrap_or(JsValue::NULL);
         }
 
@@ -427,7 +577,8 @@ impl Sheet {
                     };
 
                     // Get what was expected
-                    let expected = first_error.expected()
+                    let expected = first_error
+                        .expected()
                         .map(|e| format!("{:?}", e))
                         .collect::<Vec<_>>();
 
@@ -436,10 +587,12 @@ impl Sheet {
                     } else if expected.len() == 1 {
                         format!("{}, expected {}, found {}", reason, expected[0], found)
                     } else {
-                        format!("{}, expected one of [{}], found {}",
+                        format!(
+                            "{}, expected one of [{}], found {}",
                             reason,
                             expected.join(", "),
-                            found)
+                            found
+                        )
                     };
 
                     CommandResult::Error {
@@ -466,7 +619,12 @@ fn view_label(col: i32, row: i32) -> String {
 fn coord_token(coord: &Coord) -> String {
     format!(
         "#[{}]",
-        coord.0.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+        coord
+            .0
+            .iter()
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
     )
 }
 
@@ -475,7 +633,7 @@ fn expr_may_emit_effect(expr: &Expr) -> bool {
         Expr::Effect(_) => true,
         Expr::Call(func, args) => {
             if let Expr::Ref(name) = &**func {
-                if name == "tick" {
+                if name == "tick" || name == "__tick" {
                     return true;
                 }
             }
@@ -699,11 +857,19 @@ struct UiStateEntry {
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum CommandResult {
-    Output { text: String },
-    BShow { coords: Vec<String> },
-    Demo { script: String },
+    Output {
+        text: String,
+    },
+    BShow {
+        coords: Vec<String>,
+    },
+    Demo {
+        script: String,
+    },
     Exit,
-    Batch { results: Vec<CommandResult> },
+    Batch {
+        results: Vec<CommandResult>,
+    },
     Error {
         message: String,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -717,17 +883,15 @@ fn convert_command_result(result: crate::command::CommandResult) -> CommandResul
     match result {
         crate::command::CommandResult::Output(text) => CommandResult::Output { text },
         crate::command::CommandResult::BShow(coords) => {
-            let coord_names: Vec<String> = coords.iter()
-                .map(|c| c.to_cell_name())
-                .collect();
-            CommandResult::BShow { coords: coord_names }
+            let coord_names: Vec<String> = coords.iter().map(|c| c.to_cell_name()).collect();
+            CommandResult::BShow {
+                coords: coord_names,
+            }
         }
         crate::command::CommandResult::Demo(script) => CommandResult::Demo { script },
         crate::command::CommandResult::Exit => CommandResult::Exit,
         crate::command::CommandResult::Batch(results) => {
-            let converted = results.into_iter()
-                .map(convert_command_result)
-                .collect();
+            let converted = results.into_iter().map(convert_command_result).collect();
             CommandResult::Batch { results: converted }
         }
     }

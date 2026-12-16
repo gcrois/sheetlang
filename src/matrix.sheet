@@ -1,0 +1,30 @@
+import std
+A1 = "indices"
+B1 = (xs) => __indices(xs)
+C1 = indices([3,7,2])
+D1 = "Zero-based positions in an array."
+
+A2 = "zipwith"
+B2 = (f,a,b) => map((i) => f(a[i],b[i]),indices(a))
+C2 = zipwith(max,[1,8],[3,4])
+D2 = "Combine equal-length vectors element by element."
+
+A3 = "dot"
+B3 = (a,b) => sum(zipwith((x,y) => x*y,a,b))
+C3 = dot([1,2,3],[4,5,6])
+D3 = "Inner product of two vectors."
+
+A4 = "transpose"
+B4 = (m) => map((i) => map((row) => row[i],m),indices(m[0]))
+C4 = transpose([[1,2,3],[4,5,6]])
+D4 = "Swap rows and columns in a rectangular matrix."
+
+A5 = "matmul"
+B5 = (a,b) => map((row) => map(dot(row),transpose(b)),a)
+C5 = matmul([[0,-1],[1,0]],[[3],[4]])
+D5 = "Multiply matrices. This example rotates a point by a quarter turn."
+
+A6 = "pixels"
+B6 = (f,m) => map(map(f),m)
+C6 = pixels(abs,[[-3,2],[1,-8]])
+D6 = "Apply f to every element without losing the two-dimensional shape."

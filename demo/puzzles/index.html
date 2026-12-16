@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Night Shift · SheetLang</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="live.css">
+</head>
+<body>
+<header>
+  <a href="../" title="Tutorial and demos"><svg viewBox="0 0 23 23" fill="currentColor"><path d="M8 0h7v7H8zM16 8h7v7h-7zM0 16h7v7H0zM8 16h7v7h-7zM16 16h7v7h-7z"/></svg>SheetLang</a>
+  <span class="slash">/</span><strong>Night Shift</strong>
+  <nav aria-label="Puzzles"></nav><span id="score"></span><a id="switch" href="?sheet=signal">Live sheets ↗</a><button id="help">Guide</button>
+</header>
+<main>
+  <aside>
+    <div class="sky"><svg viewBox="0 0 320 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><pattern id="stars" width="71" height="51" patternUnits="userSpaceOnUse"><path stroke="#bccaff" d="M8 14h1M59 33h2M26 42h1M47 6h1"/></pattern></defs>
+      <rect width="320" height="100" fill="url(#stars)"/>
+      <path fill="#94a9ff" d="M0 71h18v-5h18v-6h17v7h12v6h34v5h39v-7h16v-5h24v5h44v6h38V67h19v-7h21v5h20v35H0z"/>
+      <path fill="#182458" d="M0 82h32v5h40v-5h10v-6h17v-5h20v5h14v6h25v5h18v-5h19v-6h16V54h54v22h26v5h17v5h12v14H0zM211 51v-8h4v-8h7v-6h8v-4h16v4h8v6h7v8h4v8z"/>
+      <path fill="#ffcb77" d="M219 62h6v6h-6zm11 0h6v6h-6zm11 0h6v6h-6z"/>
+      <path stroke="#182458" stroke-width="9" d="M236 41l-30-24"/><path stroke="#fff" d="M43 27h10m-5-5v10m84 13h6m-3-3v6"/>
+      <circle id="moon" fill="#fff5cf" cx="100" cy="30" r="11"/>
+    </svg></div>
+    <section>
+      <div id="number"></div><h1 id="title">Night Shift</h1>
+      <p id="task">Starting SheetLang…</p>
+      <div id="devices" hidden>
+        <div id="deviceStatus"></div>
+        <button id="capture"></button>
+        <button data-listen="A1">▷ Input</button><button data-listen="C1">▷ Output</button>
+        <button id="full">Full size ↗</button>
+        <small>Use headphones with a mic. Click again to mute.</small>
+      </div><button id="port" title="Select the editable socket"></button><p id="guide" aria-live="polite"></p>
+      <button id="practice" hidden></button>
+      <details><summary>Hint</summary><p id="hint"></p></details>
+    </section>
+    <section id="inspect" hidden><b id="inspectName"></b><canvas width="600" height="338" aria-hidden="true"></canvas><div id="inspectValue"></div></section>
+    <section id="monitor">
+      <div class="line"><strong>Signal check</strong><span id="scoreline"></span></div>
+      <div id="beats" aria-label="Beat history"></div>
+      <div id="probe"></div>
+      <output id="result" aria-live="polite"></output><button type="button" id="next" hidden></button>
+    </section>
+  </aside>
+  <article>
+    <div class="imports"><b>Temporal</b> import <span id="imports"></span><a href="../render/">Render demos ↗</a><a href="../media/">Media lab ↗</a></div>
+    <div class="tools">
+      <button id="undo" title="Undo edit or run (⌘/Ctrl Z)">↶ Undo</button><button id="reset">Reset</button>
+      <button id="rewind" title="Return to beat 0, keeping your code (R)">Rewind</button>
+      <button id="expand" hidden>Expand 3D ↗</button>
+      <span id="time"></span><button id="step" title="One beat (.)">Step</button>
+      <select id="speed" aria-label="Playback speed"><option value="600">Slow</option><option value="250" selected>4 Hz</option><option value="80">Fast</option></select>
+      <button id="run" class="dark" title="Run to the end or pause (Space)">▶ Run</button>
+    </div>
+    <div class="bar">
+      <input id="address" aria-label="Select cell or range" spellcheck="false" autocomplete="off">
+      <button id="library" title="Browse the standard library" aria-label="Function library">ƒx <span>Library</span></button>
+      <div id="editor"><div id="syntax" aria-hidden="true"></div><input id="formula" aria-label="Value or formula" aria-describedby="assist" placeholder="Number or =formula · Ctrl Space for functions" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
+      <button id="enter" title="Apply entry" aria-label="Apply entry">✓</button>
+    </div>
+    <div id="readout"><b id="kind"></b><span id="value"></span><div id="assist" role="status" hidden></div></div>
+    <div id="status" role="status"></div>
+    <div id="grid" tabindex="0" aria-label="Worksheet"><table></table></div>
+    <footer><span id="info"></span><button id="freeze" title="Replace the selected formulas with their current numbers" hidden>Freeze</button><span id="save">Saved locally</span></footer>
+  </article>
+</main>
+<dialog><form method="dialog"><button class="dark">Close</button></form>
+  <h2>Field guide</h2>
+  <p><a href="../">Play the 30-second tutorial</a> · <a href="../#demos">Standalone demos</a></p>
+  <p>In Live sheets every cell is editable. Edits take effect without interrupting playback. Undo, reload and Rewind restore code, not recordings. Stop mic or camera to return to synthetic input. Pause stops the clock and playback, not capture.</p>
+  <p>Open <b>render</b> in the imports row or try the <a href="../render/">render demos</a>. Only run React or shader code you trust. Try <code>=gauge(60,100,175)</code> or <code>=bars([4,8,2],10,315)</code> in a blank cell. References read the number or array, not its drawing.</p>
+  <p>Repair a live machine. Gold marks the missing part. Blue cells are protected: inspect and copy their rules, but only the clock changes their values. White cells are yours for extra memory or code.</p>
+  <p>The checker watches the output on every scored beat, not the text of your program. Green means a match, red means a miss, gray means warm-up. Click a recorded beat to branch from it, dropping later edits. Undo takes you back. Rewind keeps your edits and restarts the test; Reset clears your edits. Progress saves locally.</p>
+  <h3>Imports and time</h3>
+  <p>Click an import to read its sheet. Built-ins are locked. Duplicate one, edit B (definition) or C (example), then Save. Immediate sheets resolve dependencies on each edit, with cycles reported as errors. Import the copy to restart the temporal machine with your changes. Undo restores the old binding and beat. Copies are saved locally; each puzzle pins its own version until you import again.</p>
+  <h3>Function discovery</h3>
+  <p>Open <b>ƒx Library</b> to inspect the standard sheet and try its examples. In a formula, type two letters or press Ctrl Space to suggest a function. ↑ and ↓ cycle matches; Tab accepts; Escape dismisses. Unknown names are underlined. Matching colors link references to cells.</p>
+  <h3>Programs as values</h3>
+  <p>Try <code>=(x) => x*2</code> in A15 and <code>=A15(7)</code> in B15. After one beat A15 holds a function. After two B15 holds 14. You can pass that function to another function, or store it in a cell.</p>
+  <p><code>=(x) => (y) => x+y</code> remembers its first argument. So does <code>=(x,y) => x+y</code> when called with just one argument. Relative offsets inside a function are read at the caller. Arrays like <code>=[3,5,8]</code> start at index 0.</p>
+  <h3>Enter and edit</h3>
+  <p>Click a cell and type to replace it. Double-click or F2 to edit. Enter commits and stays on a socket (elsewhere it moves down), Tab moves across, Escape cancels. A plain number removes any formula. <code>:=5</code> changes the current value but keeps its rule. Delete clears both.</p>
+  <p><code>=A1*2</code> installs a formula (green). Click or drag to insert a reference while building an expression. <code>=sum(A1:A8)</code> totals eight cells. Use <code>=if A1 == 2 then 1 else 0</code>, <code>!=</code>, <code>&&</code>, <code>||</code>, <code>&lt;</code> or <code>&gt;</code>. Division truncates. Use signed integers, not decimals.</p>
+  <h3>Fill and copy</h3>
+  <p>Drag or Shift-click to select. Or type <code>B1:B64</code> into the address box and press Enter. Entering one formula fills a selection from the top left. Drag the blue corner to extend a pattern; double-click to fill down beside data. Two numbers extend a series.</p>
+  <p>Copy and paste with ⌘/Ctrl C and V. Shift V with the same modifier pastes just the copied results. Freeze replaces selected formulas with their current numbers. A1 references move; <code>$A$1</code> stays fixed. <code>@[-1,0]</code> reads left, <code>@[0,-1]</code> above, <code>@[0,0]</code> self.</p>
+  <h3>Time</h3>
+  <p>All formulas read the previous beat together. A new rule keeps the old value until Step (.) or Run (Space). In puzzles, editing pauses the machine and Undo reverses an edit or run. Rewind (R) moves your edits to beat zero. Run again after a finished test to retry.</p>
+</dialog>
+<dialog id="stdlib" aria-label="Library sheet">
+  <div class="libraryHead"><h2>ƒx &nbsp; Libraries</h2><input id="search" type="search" aria-label="Search functions" placeholder="Search functions…" autocomplete="off"><button id="closeLib">Close</button></div>
+  <div class="moduleBar"><select id="module" aria-label="Library version"></select><span id="libMode"></span><button id="duplicate">Duplicate</button><button id="bind" class="dark">Import</button></div>
+  <div class="try"><label for="sample" id="sampleId"></label><input id="sample" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Library cell formula"><button id="test" class="dark">Save</button></div>
+  <div id="sampleValue" role="status"></div>
+  <div class="catalog"><table><thead><tr><th id="tabName">std</th><th>A · Name</th><th>B · Definition</th><th>C · Example → value</th><th>D · Notes</th></tr></thead><tbody id="functions"></tbody></table></div>
+  <div class="libraryFoot"><span id="libInfo"></span><button id="insert" class="dark">Insert</button></div>
+</dialog>
+<dialog id="meshDialog" aria-label="Live 3D view"><form method="dialog"><button>Close</button></form><p>Drag to rotate · Esc to return to the sheet</p><canvas width="1500" height="1500"></canvas></dialog>
+<dialog id="still" aria-label="Full-size still frame"><form method="dialog"><button>Close</button></form><canvas></canvas></dialog>
+<script type="module" src="game.mjs"></script>
+</body></html>

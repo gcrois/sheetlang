@@ -1,0 +1,45 @@
+import matrix
+A1 = "mono"
+B1 = (l,r) => (l+r)/2
+C1 = mono(30,10)
+D1 = "Mix a stereo pair down to one sample."
+
+A2 = "fir"
+B2 = (weights,xs) => dot(weights,xs)/max(1,sum(map(abs,weights)))
+C2 = fir([1,2,1],[4,8,0])
+D2 = "One normalized filter tap window. Try [-1,0,1] for changes."
+
+A3 = "peak"
+B3 = (xs) => fold(max,0,map(abs,xs))
+C3 = peak([-13,5,9])
+D3 = "Largest absolute excursion in a block."
+
+A4 = "mean"
+B4 = (xs) => sum(xs)/max(1,length(xs))
+C4 = mean([12,7,2])
+D4 = "DC level of a block, truncated toward zero."
+
+A5 = "gate"
+B5 = (floor,xs) => map((x) => if abs(x) < floor then 0 else x,xs)
+C5 = gate(8,[-2,8,-12,3])
+D5 = "Suppress quiet samples."
+
+A6 = "rms"
+B6 = (block) => __rms(block)
+C6 = rms
+D6 = "Root-mean-square amplitude of a full-rate block. 1000 is full scale."
+
+A7 = "spectrum"
+B7 = (block) => __fft(block)
+C7 = spectrum
+D7 = "Hann-window FFT. 64 logarithmic bands, 0 to 100 represents -80 to 0 dB."
+
+A8 = "lowpass"
+B8 = (block,hz,resonance) => __svf(block,here(),hz,resonance)
+C8 = lowpass
+D8 = "Two-pole low-pass. Sweep frequency in Hz, resonance 0 to 100. Remembers filter state in this cell."
+
+A9 = "follow"
+B9 = (x,rise,fall) => ((p) => p+(x-p)*(if x > p then rise else fall)/100)(here() || 0)
+C9 = follow
+D9 = "Temporal envelope follower. Attack and release are percentages per block."

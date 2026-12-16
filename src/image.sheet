@@ -1,0 +1,55 @@
+import matrix
+A1 = "camera"
+B1 = () => __port(0)
+C1 = length(camera())
+D1 = "Current luminance frame as rows of bytes. Empty outside Media Lab."
+
+A2 = "negative"
+B2 = (m) => pixels((x) => 255-x,m)
+C2 = negative([[0,255],[128,16]])
+D2 = "Invert luminance."
+
+A3 = "threshold"
+B3 = (level,m) => pixels((x) => if x < level then 0 else 255,m)
+C3 = threshold(96,[[20,80],[120,160]])
+D3 = "Turn a grayscale matrix into a two-tone print."
+
+A4 = "display"
+B4 = (m,kernel,scale,bias) => [m,kernel,scale,bias]
+C4 = display([[255]],[0,0,0,0,1,0,0,0,0],1,0)
+D4 = "Display port: matrix, nine GPU convolution weights, divisor, brightness offset."
+
+A5 = "etch"
+B5 = (m) => display(m,[-2,-1,0,-1,1,1,0,1,2],2,64)
+C5 = etch([[10,20],[30,40]])
+D5 = "Emboss diagonal edges on the display."
+
+A6 = "glow"
+B6 = (m) => display(m,[1,2,1,2,4,2,1,2,1],16,0)
+C6 = glow([[255]])
+D6 = "Gaussian blur on the display."
+
+A7 = "scanline"
+B7 = (m,y) => map((i) => if i == y then map((x) => 255-x,m[i]) else m[i],indices(m))
+C7 = scanline([[10,20],[30,40]],1)
+D7 = "Invert just row y to mark a moving playhead."
+
+A8 = "rawcam"
+B8 = () => __port(3)
+C8 = rawcam
+D8 = "Native-size RGBA frame from the worksheet camera or animated input."
+
+A9 = "pixel"
+B9 = (frame,x,y) => __pixel(frame,x,y)
+C9 = pixel
+D9 = "Read a pixel at zero-based column x and row y as [red,green,blue,alpha]."
+
+A10 = "motion"
+B10 = (now,prior,gain) => __composite(now,prior,0,gain)
+C10 = motion
+D10 = "Absolute channel differences at original resolution, scaled by gain."
+
+A11 = "exposure"
+B11 = (frame,decay) => __composite(frame,here(),1,decay)
+C11 = exposure
+D11 = "Keep the brightest pixel over time. Previous light fades by decay / 255 per beat."

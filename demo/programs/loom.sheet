@@ -1,0 +1,27 @@
+// Self-mending loom. Only A1 starts with a formula inside the fabric.
+alloc loom [32,32]
+
+// Stop the printers just outside the bottom and right edges.
+#[32,0:31] := -1
+#[0:31,32] := -1
+
+// A single live dial. Try #[0,35] := 3 while the loom is running.
+#[0,35] := 2
+
+// Pascal's triangle modulo the dial, turned 45 degrees. Store residue+1
+// so 0 remains available to mean a missing cell. Modulo 2 gives XOR.
+#[0,36] = (n,m) => 1 + n - (n / m) * m
+#[0,34] = (west,north) => if west > 0 && north > 0 then #[0,36](west + north - 2, #[0,35]) else 2
+
+// Repair east first, then south. Once both exist, compute the pattern.
+// @ references resolve at the CALLER, not at the helper's address.
+#[0,33] = () => if !@[1,0] then effect { @[1,0] = #[0,33]() } else if !@[0,1] then effect { @[0,1] = #[0,33]() } else #[0,34](@[-1,0],@[0,-1])
+
+// Publish the functions before the first call.
+tick
+#[0,0] = #[0,33]()
+effects auto 512
+
+// Step with tick. To cut a hole, replace both formulas and current state:
+// #[8:16,8:16] = 0
+// #[8:16,8:16] := 0

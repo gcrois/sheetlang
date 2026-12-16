@@ -13,7 +13,13 @@ fn dump_state(engine: &Engine) -> String {
         Some(t) => t,
         None => return "(empty state)\n".to_string(),
     };
-    let mut entries: Vec<(Coord, Coord, Value, Option<sheetlang::ast::Expr>, Option<Value>)> = Vec::new();
+    let mut entries: Vec<(
+        Coord,
+        Coord,
+        Value,
+        Option<sheetlang::ast::Expr>,
+        Option<Value>,
+    )> = Vec::new();
     for coord2d in coords {
         let nd = match engine.map_view_coord(&coord2d) {
             Ok(c) => c,
@@ -101,7 +107,12 @@ fn run_script(engine: &mut Engine, input: &str) -> String {
     output
 }
 
-fn append_result(result: &CommandResult, engine: &Engine, output: &mut String, tick_count: &mut usize) {
+fn append_result(
+    result: &CommandResult,
+    engine: &Engine,
+    output: &mut String,
+    tick_count: &mut usize,
+) {
     match result {
         CommandResult::Output(text) => {
             if !text.is_empty() {
@@ -142,7 +153,11 @@ fn get_val(engine: &Engine, cell: &str) -> Value {
     let c2d = Coord::from_str(cell).unwrap();
     let coord = engine.map_view_coord(&c2d).unwrap();
     let tensor = engine.tensors.get(&engine.active).unwrap();
-    tensor.state_curr.get(&coord).cloned().unwrap_or(Value::Empty)
+    tensor
+        .state_curr
+        .get(&coord)
+        .cloned()
+        .unwrap_or(Value::Empty)
 }
 
 #[test]
@@ -180,12 +195,7 @@ fn test_command_flow_numpy_model() {
 #[test]
 fn test_effects_commands() {
     let mut engine = Engine::new();
-    let lines = [
-        "A1 = tick()",
-        "tick",
-        "effects pending",
-        "effects run 1",
-    ];
+    let lines = ["A1 = tick()", "tick", "effects pending", "effects run 1"];
 
     let results = exec_lines(&mut engine, &lines);
 
@@ -198,10 +208,7 @@ fn test_effects_commands() {
 #[test]
 fn test_set_rejects_non_literal() {
     let mut engine = Engine::new();
-    let lines = [
-        "A1 = 5",
-        "set B1 A1",
-    ];
+    let lines = ["A1 = 5", "set B1 A1"];
 
     let results = exec_lines(&mut engine, &lines);
     match &results[1] {

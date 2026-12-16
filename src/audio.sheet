@@ -1,0 +1,45 @@
+import dsp
+A1 = "mic"
+B1 = () => __port(1)
+C1 = length(mic())
+D1 = "Signed waveform samples from Media Lab. Empty outside the lab."
+
+A2 = "level"
+B2 = (xs) => mean(map(abs,xs))
+C2 = level([-8,12,-16])
+D2 = "Mean rectified amplitude."
+
+A3 = "speaker"
+B3 = (hz,gain) => [clamp(hz,40,1600),clamp(gain,0,100)]
+C3 = speaker(440,25)
+D3 = "Audio port: sine pitch in Hz and percent of the safe gain ceiling."
+
+A4 = "chime"
+B4 = (base,xs) => speaker(base+peak(xs)*3,level(xs))
+C4 = chime(220,[0,25,-10])
+D4 = "Play a block as a single note. Peak sets pitch, amplitude sets volume."
+
+A5 = "pentatonic"
+B5 = (x) => [220,247,277,330,370,440,494,554][clamp(x,0,255)/32]
+C5 = map(pentatonic,[0,32,65,130,170,255])
+D5 = "Map a byte of brightness to a pitch in the A major pentatonic scale."
+
+A6 = "rawmic"
+B6 = () => __port(2)
+C6 = rawmic
+D6 = "One full-rate mono Float32 block in the live worksheet."
+
+A7 = "sample"
+B7 = (block,i) => __sample(block,i)
+C7 = sample
+D7 = "Read a single PCM sample as a signed integer scaled by 32767."
+
+A8 = "mix"
+B8 = (a,b,dry,wet) => __mix(a,b,dry,wet)
+C8 = mix
+D8 = "Sum PCM blocks at independent percentage gains. Missing second input is silence."
+
+A9 = "blocksize"
+B9 = (block) => __shape(block)
+C9 = blocksize
+D9 = "Read [sample count, sample rate] or [width, height] for a frame."

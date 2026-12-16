@@ -1,0 +1,373 @@
+#library {
+  background: #eef1ff;
+  color: #394fc6;
+  padding: 0 9px;
+}
+#library:hover {
+  background: #dfe5ff;
+}
+#editor {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+#formula,
+#syntax {
+  font: 14px/22px var(--mono);
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  white-space: pre;
+}
+#formula,
+#formula:read-only {
+  width: 100%;
+  display: block;
+  padding: 5px 9px;
+  caret-color: var(--ink);
+  color: transparent;
+}
+#formula::placeholder {
+  color: #758098;
+}
+#formula::selection {
+  color: transparent;
+  background: #bbd7ff;
+}
+#syntax {
+  position: absolute;
+  inset: 5px 9px;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+.tok-key {
+  color: #a22e8c;
+}
+.tok-fn,
+.tok-prefix {
+  color: #6540ce;
+}
+.tok-pair {
+  color: #2442cb;
+  background: #e1e8ff;
+  border-radius: 2px;
+}
+.tok-local {
+  color: #087064;
+}
+.tok-number {
+  color: #ab4a0d;
+}
+.tok-offset {
+  color: #137d8a;
+}
+.tok-unknown {
+  text-decoration: underline wavy #ce4553;
+  text-underline-offset: 3px;
+}
+.tok-comment {
+  color: #7b8496;
+}
+.tok-ref-blue,
+td[data-link='blue'] {
+  --ref: #285fe1;
+}
+.tok-ref-orange,
+td[data-link='orange'] {
+  --ref: #b95306;
+}
+.tok-ref-teal,
+td[data-link='teal'] {
+  --ref: #047963;
+}
+.tok-ref-pink,
+td[data-link='pink'] {
+  --ref: #bf3374;
+}
+[class^='tok-ref'] {
+  color: var(--ref);
+  background: color-mix(in srgb, var(--ref) 8%, transparent);
+  border-radius: 3px;
+}
+#grid td[data-link]:not(.active):not(.ref) {
+  outline: 1px solid var(--ref);
+  outline-offset: -2px;
+}
+#assist:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow: hidden;
+  font: 12px/15px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+#assist > span:last-child {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-family: system-ui;
+}
+#assist:has(.tok-tab) {
+  cursor: pointer;
+}
+#assist .tok-tab {
+  color: var(--blue);
+  font-weight: 600;
+}
+#assist .tok-current {
+  background: #e0d9ff;
+  border-radius: 2px;
+}
+#readout:has(#assist:not([hidden])) :is(#value, #kind) {
+  display: none;
+}
+.imports,
+.moduleBar,
+#imports {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.imports,
+.moduleBar {
+  padding: 6px 14px;
+  background: #f7f9ff;
+  font: 12px var(--mono);
+  color: var(--muted);
+  overflow: auto;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.imports a {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--blue);
+}
+.imports button {
+  font: 12px var(--mono);
+  height: 24px;
+  color: var(--blue);
+  padding: 0 6px;
+}
+.imports .custom {
+  background: #fff0ce;
+  color: #8d5400;
+}
+.moduleBar {
+  flex-wrap: wrap;
+}
+.moduleBar select {
+  max-width: 45%;
+  font: inherit;
+  color: var(--blue);
+  height: 30px;
+}
+#libMode {
+  margin-right: auto;
+}
+#sample:read-only {
+  background: #f4f6fc;
+}
+@media (max-width: 650px) {
+  #libMode {
+    order: 5;
+    width: 100%;
+  }
+  .moduleBar {
+    padding: 6px;
+    gap: 4px;
+  }
+  .moduleBar button {
+    padding: 0 6px;
+  }
+  .imports,
+  .imports button {
+    font-size: 11px;
+  }
+  .imports {
+    padding: 4px;
+    gap: 4px;
+  }
+  .imports b {
+    display: none;
+  }
+  #imports {
+    gap: 3px;
+  }
+}
+#stdlib {
+  width: min(1120px, 96vw);
+  max-width: none;
+  padding: 0;
+  max-height: 90dvh;
+}
+#stdlib[open] {
+  display: flex;
+  flex-direction: column;
+}
+.libraryHead,
+.libraryFoot,
+.try {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  gap: 10px;
+}
+.libraryHead h2 {
+  font-size: 19px;
+  margin: 0;
+  margin-right: auto;
+}
+#stdlib p {
+  color: var(--muted);
+  margin: 0;
+  padding: 0 20px;
+  font-size: 13px;
+}
+#stdlib input {
+  font-size: 13px;
+}
+#search {
+  width: 230px;
+}
+.try {
+  padding-block: 12px 6px;
+}
+#sampleId {
+  color: var(--blue);
+  font: 600 14px var(--mono);
+}
+#sample {
+  flex: 1;
+}
+#sampleValue {
+  padding: 0 20px 12px;
+  color: var(--green);
+  font: 13px var(--mono);
+  white-space: nowrap;
+  overflow: auto;
+  flex: none;
+}
+.catalog {
+  border-block: 1px solid var(--line);
+  overflow: auto;
+  min-height: 95px;
+  overscroll-behavior: contain;
+  scroll-padding-top: 32px;
+}
+.catalog table {
+  width: max(100%, 875px);
+  font-size: 13px;
+  cursor: default;
+}
+.catalog th {
+  text-align: left;
+}
+.catalog th:nth-child(2) {
+  width: 19%;
+}
+.catalog th:nth-child(3) {
+  width: 30%;
+}
+.catalog th:nth-child(4) {
+  width: 26%;
+}
+.catalog td {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.catalog td:last-child {
+  font: 13px/1.4 system-ui;
+  color: var(--muted);
+}
+.catalog td span {
+  display: inline;
+}
+.catalog tr:hover td {
+  background: #f6f8ff;
+}
+.catalog .chosen td,
+.catalog .chosen th {
+  background: #ebefff;
+}
+.catalog .chosen[data-selected='B'] td:nth-child(3),
+.catalog .chosen[data-selected='C'] td:nth-child(4) {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.jump {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.jump:hover {
+  background: #e4dfff;
+}
+.catalog td:nth-child(3),
+.catalog td:nth-child(4) {
+  cursor: text;
+}
+.catalog .jump {
+  cursor: pointer;
+}
+.catalog button {
+  background: none;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font: 600 13px/1.4 var(--mono);
+  white-space: normal;
+  text-align: left;
+  color: #394fc6;
+}
+.tok-result {
+  color: var(--green);
+  font-weight: 600;
+}
+.libraryFoot {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  #formula,
+  #syntax {
+    font-size: 16px;
+  }
+  #library span {
+    display: none;
+  }
+  #stdlib {
+    max-height: 94dvh;
+  }
+  .libraryHead,
+  .libraryFoot,
+  .try {
+    padding: 10px;
+    gap: 6px;
+  }
+  .libraryHead h2 {
+    font-size: 15px;
+  }
+  #search {
+    flex: 1;
+    width: 0;
+  }
+  #stdlib p {
+    display: none;
+  }
+  .try button {
+    padding-inline: 7px;
+  }
+}
+@media (forced-colors: active) {
+  #syntax {
+    display: none;
+  }
+  #formula,
+  #formula:read-only {
+    color: CanvasText;
+  }
+}

@@ -45,8 +45,8 @@ pub struct ViewCapture {
 // Represents a single cell coordinate (A1, B2, etc.)
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellCoord {
-    pub col: String,  // "A", "B", "C", ..., "Z"
-    pub row: i32,     // 1-based row number
+    pub col: String, // "A", "B", "C", ..., "Z"
+    pub row: i32,    // 1-based row number
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,10 +84,6 @@ impl CellCoord {
         })
     }
 
-    pub fn to_string(&self) -> String {
-        format!("{}{}", self.col, self.row)
-    }
-
     fn col_index(&self) -> i32 {
         // "A" → 0, "B" → 1, etc.
         (self.col.chars().next().unwrap() as u8 - b'A') as i32
@@ -103,15 +99,29 @@ impl CellCoord {
 pub struct CellRange {
     pub start: CellCoord,
     pub end: CellCoord,
-    pub step: Option<i32>,  // Step size (default 1)
+    pub step: Option<i32>, // Step size (default 1)
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    Alloc { name: String, shape: Vec<i32> },
-    Use { name: String },
-    View { axes: Option<Vec<i32>>, offset: Option<Vec<i32>> },
-    SetInput { target: String, value: Expr },
+    Alloc {
+        name: String,
+        shape: Vec<i32>,
+    },
+    Use {
+        name: String,
+    },
+    Mode(String),
+    Import(String),
+    Fork(String, String),
+    View {
+        axes: Option<Vec<i32>>,
+        offset: Option<Vec<i32>>,
+    },
+    SetInput {
+        target: String,
+        value: Expr,
+    },
     Effects(EffectsCommand),
     Tick(Option<CellRange>),
     Show(Option<CellRange>),
@@ -161,7 +171,7 @@ impl CellRange {
         let step = self.step.unwrap_or(1);
 
         if step <= 0 {
-            return result;  // Invalid step
+            return result; // Invalid step
         }
 
         // Auto-swap if backwards
@@ -231,6 +241,9 @@ pub enum Op {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
+    Sound(crate::media::Signal),
+    Picture(crate::media::Frame),
+    Painted(Box<Value>, crate::media::Style),
     Empty,
     Int(i64),
     Bool(bool),
@@ -255,16 +268,37 @@ pub enum Value {
 pub enum Effect {
     Tick,
     TickRange(CellRange),
-    Command { origin: Option<(String, Vec<i32>)>, command: Box<Command> },
+    Command {
+        origin: Option<(String, Vec<i32>)>,
+        command: Box<Command>,
+    },
+}
+
+impl Value {
+    /// A cell's presentation belongs to it, not to cells referencing it.
+    pub fn plain(&self) -> &Value {
+        match self {
+            Value::Painted(v, _) => v,
+            _ => self,
+        }
+    }
 }
 
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            Value::Painted(value, _) => write!(f, "{value}"),
+            Value::Sound(s) => write!(f, "{} samples · {} Hz", s.samples.len(), s.rate),
+            Value::Picture(frame) => write!(
+                f,
+                "{} × {} RGBA",
+                frame.width,
+                frame.rgba.len() / 4 / frame.width
+            ),
             Value::Empty => write!(f, "empty"),
             Value::Int(n) => write!(f, "{}", n),
             Value::Bool(b) => write!(f, "{}", b),
-            Value::String(s) => write!(f, "\"{}\"", s),
+            Value::String(s) => write!(f, "{s:?}"),
             Value::Array(a) => {
                 write!(f, "[")?;
                 for (i, v) in a.iter().enumerate() {
@@ -296,7 +330,13 @@ impl fmt::Display for Value {
                 write!(f, " }}")
             }
             Value::Range(s, e) => write!(f, "{}..{}", s, e),
-            Value::Closure { params, body, env, bound, .. } => {
+            Value::Closure {
+                params,
+                body,
+                env,
+                bound,
+                ..
+            } => {
                 let mut subs = HashMap::new();
                 for (idx, param) in params.iter().enumerate() {
                     if let Some(val) = bound.get(idx) {
@@ -335,7 +375,7 @@ impl fmt::Display for Value {
 
 impl fmt::Display for CellCoord {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.to_string())
+        write!(f, "{}{}", self.col, self.row)
     }
 }
 
@@ -375,18 +415,38 @@ impl fmt::Display for Expr {
             Expr::Literal(v) => write!(f, "{}", v),
             Expr::Ref(name) => write!(f, "{}", name),
             Expr::AbsRef(coords) => {
-                write!(f, "#[{}]", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","))
+                write!(
+                    f,
+                    "#[{}]",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
             }
             Expr::TensorAbsRef(name, coords) => {
                 write!(
                     f,
                     "{}#[{}]",
                     name,
-                    coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
                 )
             }
             Expr::RelRef(coords) => {
-                write!(f, "@[{}]", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","))
+                write!(
+                    f,
+                    "@[{}]",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
             }
             Expr::RelRange(specs) => write!(f, "@[{}]", format_index_specs(specs)),
             Expr::Binary(lhs, op, rhs) => write!(f, "({} {} {})", lhs, op, rhs),
@@ -395,11 +455,19 @@ impl fmt::Display for Expr {
                 write!(f, "if {} then {} else {}", cond, then_branch, else_branch)
             }
             Expr::Array(items) => {
-                let inner = items.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", ");
+                let inner = items
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 write!(f, "[{}]", inner)
             }
             Expr::Set(items) => {
-                let inner = items.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", ");
+                let inner = items
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 write!(f, "{{ {} }}", inner)
             }
             Expr::Dict(items) => {
@@ -416,15 +484,37 @@ impl fmt::Display for Expr {
             Expr::Index(obj, idx) => write!(f, "{}[{}]", obj, idx),
             Expr::Lambda(args, body) => write!(f, "({}) => {}", args.join(", "), body),
             Expr::Call(func, args) => {
-                let inner = args.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", ");
+                let inner = args
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 write!(f, "{}({})", func, inner)
             }
             Expr::Assign(target, body) => write!(f, "{} = {}", target, body),
             Expr::AssignRel(coords, body) => {
-                write!(f, "@[{}] = {}", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","), body)
+                write!(
+                    f,
+                    "@[{}] = {}",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    body
+                )
             }
             Expr::AssignAbs(coords, body) => {
-                write!(f, "#[{}] = {}", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","), body)
+                write!(
+                    f,
+                    "#[{}] = {}",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    body
+                )
             }
             Expr::AssignAbsRange(specs, body) => {
                 write!(f, "#[{}] = {}", format_index_specs(specs), body)
@@ -439,10 +529,28 @@ impl fmt::Display for Expr {
             Expr::RangeAssign(range, body) => write!(f, "{} = {}", range, body),
             Expr::InputAssign(target, body) => write!(f, "{} := {}", target, body),
             Expr::InputAssignRel(coords, body) => {
-                write!(f, "@[{}] := {}", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","), body)
+                write!(
+                    f,
+                    "@[{}] := {}",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    body
+                )
             }
             Expr::InputAssignAbs(coords, body) => {
-                write!(f, "#[{}] := {}", coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","), body)
+                write!(
+                    f,
+                    "#[{}] := {}",
+                    coords
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    body
+                )
             }
             Expr::InputAssignAbsRange(specs, body) => {
                 write!(f, "#[{}] := {}", format_index_specs(specs), body)
@@ -496,16 +604,28 @@ fn format_expr_with_subs_inner(
         }
         Expr::AbsRef(coords) => format!(
             "#[{}]",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
         ),
         Expr::TensorAbsRef(name, coords) => format!(
             "{}#[{}]",
             name,
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
         ),
         Expr::RelRef(coords) => format!(
             "@[{}]",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
         ),
         Expr::RelRange(specs) => format!("@[{}]", format_index_specs(specs)),
         Expr::Binary(lhs, op, rhs) => format!(
@@ -579,8 +699,7 @@ fn format_expr_with_subs_inner(
         Expr::Call(func, args) => format!(
             "{}({})",
             format_expr_with_subs_inner(func, subs, shadowed),
-            args
-                .iter()
+            args.iter()
                 .map(|e| format_expr_with_subs_inner(e, subs, shadowed))
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -592,12 +711,20 @@ fn format_expr_with_subs_inner(
         ),
         Expr::AssignRel(coords, body) => format!(
             "@[{}] = {}",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","),
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::AssignAbs(coords, body) => format!(
             "#[{}] = {}",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","),
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::AssignAbsRange(specs, body) => format!(
@@ -606,7 +733,10 @@ fn format_expr_with_subs_inner(
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::AssignAll(tensor, body) => {
-            let prefix = tensor.as_ref().map(|t| format!("{}#", t)).unwrap_or_else(|| "#".to_string());
+            let prefix = tensor
+                .as_ref()
+                .map(|t| format!("{}#", t))
+                .unwrap_or_else(|| "#".to_string());
             format!(
                 "{}[*] = {}",
                 prefix,
@@ -625,12 +755,20 @@ fn format_expr_with_subs_inner(
         ),
         Expr::InputAssignRel(coords, body) => format!(
             "@[{}] := {}",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","),
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::InputAssignAbs(coords, body) => format!(
             "#[{}] := {}",
-            coords.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","),
+            coords
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::InputAssignAbsRange(specs, body) => format!(
@@ -639,7 +777,10 @@ fn format_expr_with_subs_inner(
             format_expr_with_subs_inner(body, subs, shadowed)
         ),
         Expr::InputAssignAll(tensor, body) => {
-            let prefix = tensor.as_ref().map(|t| format!("{}#", t)).unwrap_or_else(|| "#".to_string());
+            let prefix = tensor
+                .as_ref()
+                .map(|t| format!("{}#", t))
+                .unwrap_or_else(|| "#".to_string());
             format!(
                 "{}[*] := {}",
                 prefix,
@@ -670,28 +811,49 @@ impl fmt::Display for Command {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Command::Alloc { name, shape } => {
-                let dims = shape.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
+                let dims = shape
+                    .iter()
+                    .map(|n| n.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 write!(f, "alloc {} [{}]", name, dims)
             }
             Command::Use { name } => write!(f, "use {}", name),
-            Command::View { axes, offset } => {
-                match (axes, offset) {
-                    (Some(axes), Some(offset)) => {
-                        let axes = axes.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
-                        let offset = offset.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
-                        write!(f, "view axes [{}] offset [{}]", axes, offset)
-                    }
-                    (Some(axes), None) => {
-                        let axes = axes.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
-                        write!(f, "view axes [{}]", axes)
-                    }
-                    (None, Some(offset)) => {
-                        let offset = offset.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
-                        write!(f, "view offset [{}]", offset)
-                    }
-                    (None, None) => write!(f, "view"),
+            Command::Mode(mode) => write!(f, "mode {mode}"),
+            Command::Import(name) => write!(f, "import {name}"),
+            Command::Fork(from, name) => write!(f, "fork {from} {name}"),
+            Command::View { axes, offset } => match (axes, offset) {
+                (Some(axes), Some(offset)) => {
+                    let axes = axes
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let offset = offset
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    write!(f, "view axes [{}] offset [{}]", axes, offset)
                 }
-            }
+                (Some(axes), None) => {
+                    let axes = axes
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    write!(f, "view axes [{}]", axes)
+                }
+                (None, Some(offset)) => {
+                    let offset = offset
+                        .iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    write!(f, "view offset [{}]", offset)
+                }
+                (None, None) => write!(f, "view"),
+            },
             Command::SetInput { target, value } => write!(f, "set {} {}", target, value),
             Command::Effects(cmd) => write!(f, "{}", cmd),
             Command::Tick(Some(range)) => write!(f, "tick {}", range),

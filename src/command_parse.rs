@@ -19,22 +19,38 @@ where
         .boxed();
 
     // Parse cell coordinate (A1, B2, etc.)
-    let cell_coord = ident.clone().try_map(|s, span| {
-        let mut chars = s.chars();
-        let _first = match chars.next() {
-            Some(c) if c.is_ascii_uppercase() => c,
-            _ => return Err(Rich::custom(span, format!("'{}' is not a cell reference (must start with uppercase letter)", s))),
-        };
+    let cell_coord = ident
+        .clone()
+        .try_map(|s, span| {
+            let mut chars = s.chars();
+            let _first = match chars.next() {
+                Some(c) if c.is_ascii_uppercase() => c,
+                _ => {
+                    return Err(Rich::custom(
+                        span,
+                        format!(
+                            "'{}' is not a cell reference (must start with uppercase letter)",
+                            s
+                        ),
+                    ))
+                }
+            };
 
-        let rest: String = chars.collect();
-        if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {
-            return Err(Rich::custom(span, format!("'{}' is not a cell reference (must be like A1, B2, etc.)", s)));
-        }
+            let rest: String = chars.collect();
+            if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {
+                return Err(Rich::custom(
+                    span,
+                    format!(
+                        "'{}' is not a cell reference (must be like A1, B2, etc.)",
+                        s
+                    ),
+                ));
+            }
 
-        crate::ast::CellCoord::from_str(&s)
-            .ok_or_else(|| Rich::custom(span, "Invalid cell reference"))
-    })
-    .boxed();
+            crate::ast::CellCoord::from_str(&s)
+                .ok_or_else(|| Rich::custom(span, "Invalid cell reference"))
+        })
+        .boxed();
 
     // Parse cell range (A1:C3 or A1:C3:2)
     let cell_range = cell_coord
@@ -66,6 +82,23 @@ where
         .map(|(name, shape)| Command::Alloc { name, shape })
         .boxed();
 
+    let mode = ident
+        .clone()
+        .filter(|s| s == "mode")
+        .ignore_then(ident.clone())
+        .map(Command::Mode);
+    let import = ident
+        .clone()
+        .filter(|s| s == "import")
+        .ignore_then(ident.clone())
+        .map(Command::Import);
+    let fork = ident
+        .clone()
+        .filter(|s| s == "fork")
+        .ignore_then(ident.clone())
+        .then(ident.clone())
+        .map(|(from, name)| Command::Fork(from, name));
+
     // use <name>
     let use_cmd = ident
         .clone()
@@ -89,8 +122,14 @@ where
         .clone()
         .filter(|s| s == "view")
         .ignore_then(choice((
-            axes_clause.clone().then(offset_clause.clone()).map(|(axes, offset)| (Some(axes), Some(offset))),
-            offset_clause.clone().then(axes_clause.clone()).map(|(offset, axes)| (Some(axes), Some(offset))),
+            axes_clause
+                .clone()
+                .then(offset_clause.clone())
+                .map(|(axes, offset)| (Some(axes), Some(offset))),
+            offset_clause
+                .clone()
+                .then(axes_clause.clone())
+                .map(|(offset, axes)| (Some(axes), Some(offset))),
             axes_clause.clone().map(|axes| (Some(axes), None)),
             offset_clause.clone().map(|offset| (None, Some(offset))),
         )))
@@ -177,6 +216,7 @@ where
     choice((
         alloc_cmd,
         use_cmd,
+        mode.or(import).or(fork).boxed(),
         view_cmd,
         set_cmd,
         effects_cmd,

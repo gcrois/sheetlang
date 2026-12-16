@@ -20,10 +20,7 @@ impl Coord {
             return None;
         }
 
-        Some(Coord(vec![
-            (col_char as u8 - b'A') as i32,
-            row_num - 1,
-        ]))
+        Some(Coord(vec![(col_char as u8 - b'A') as i32, row_num - 1]))
     }
 
     pub fn as_2d(&self) -> Option<(i32, i32)> {
@@ -52,7 +49,14 @@ impl Coord {
                 return format!("{}{}", col_char, row + 1);
             }
         }
-        format!("#[{}]", self.0.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","))
+        format!(
+            "#[{}]",
+            self.0
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        )
     }
 }
 
@@ -61,7 +65,11 @@ impl fmt::Display for Coord {
         write!(
             f,
             "#[{}]",
-            self.0.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+            self.0
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
         )
     }
 }
@@ -119,6 +127,9 @@ pub fn parse_range(s: &str) -> Option<Vec<Coord>> {
 // --- Tensor and Engine ---
 #[derive(Clone, Debug)]
 pub struct Tensor {
+    pub(crate) symbols: HashMap<String, Coord>,
+    pub(crate) sealed: bool,
+    pub(crate) immediate: bool,
     pub shape: Vec<i32>,
     pub formulas: HashMap<Coord, Expr>,
     pub inputs: HashMap<Coord, Value>,
@@ -130,6 +141,9 @@ impl Tensor {
     pub fn new(shape: Vec<i32>) -> Self {
         Self {
             shape,
+            symbols: HashMap::new(),
+            sealed: false,
+            immediate: false,
             formulas: HashMap::new(),
             inputs: HashMap::new(),
             state_prev: HashMap::new(),
@@ -147,6 +161,13 @@ pub struct TickResult {
 pub struct Engine {
     pub tensors: HashMap<String, Tensor>,
     pub active: String,
+    pub(crate) exports: HashMap<String, (String, Coord)>,
+    pub(crate) modules: HashMap<String, String>,
+    pub(crate) ports: HashMap<i64, Value>,
+    // Only populated during one immediate recalculation. None means visiting.
+    memo: std::cell::RefCell<HashMap<Coord, Option<Value>>>,
+    fault: std::cell::RefCell<Option<String>>,
+    depth: std::cell::Cell<usize>,
     pub view: View,
     pub pending_effects: VecDeque<Effect>,
     pub effect_auto_budget: usize,
@@ -156,20 +177,29 @@ impl Engine {
     pub fn new() -> Self {
         let mut tensors = HashMap::new();
         tensors.insert("sheet".to_string(), Tensor::new(Vec::new()));
-        Self {
+        let mut engine = Self {
             tensors,
+            exports: HashMap::new(),
+            modules: HashMap::new(),
+            ports: HashMap::new(),
+            memo: Default::default(),
+            fault: Default::default(),
+            depth: Default::default(),
             active: "sheet".to_string(),
             view: View::default_for_dims(2),
             pending_effects: VecDeque::new(),
             effect_auto_budget: 0,
-        }
+        };
+        crate::stdlib::install(&mut engine);
+        engine
     }
 
     pub fn alloc_tensor(&mut self, name: &str, shape: Vec<i32>) -> Result<(), String> {
-        if self.tensors.contains_key(name) {
+        if self.tensors.contains_key(name) || crate::stdlib::source(name).is_some() {
             return Err(format!("Tensor '{}' already exists", name));
         }
-        self.tensors.insert(name.to_string(), Tensor::new(shape.clone()));
+        self.tensors
+            .insert(name.to_string(), Tensor::new(shape.clone()));
         self.active = name.to_string();
         self.view = View::default_for_dims(shape.len().max(2));
         Ok(())
@@ -182,6 +212,7 @@ impl Engine {
         self.active = name.to_string();
         let dims = self.active_dims();
         self.view = View::default_for_dims(dims);
+        self.refresh_immediate();
         Ok(())
     }
 
@@ -197,29 +228,64 @@ impl Engine {
     pub fn set_view_offset(&mut self, offset: Vec<i32>) -> Result<(), String> {
         let dims = self.active_dims();
         if offset.len() != dims {
-            return Err(format!("Offset length {} must match dims {}", offset.len(), dims));
+            return Err(format!(
+                "Offset length {} must match dims {}",
+                offset.len(),
+                dims
+            ));
         }
         self.view.offset = offset;
         Ok(())
     }
 
+    pub(crate) fn writable(&self, name: &str) -> Result<(), String> {
+        if self.tensors.get(name).is_some_and(|t| t.sealed) {
+            return Err(format!("{name} is immutable. Fork it first."));
+        }
+        Ok(())
+    }
+
     pub fn set_formula(&mut self, key: &str, expr: Expr) -> Result<(), String> {
-        let coord2d = Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
+        self.writable(&self.active)?;
+        let coord2d =
+            Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
         let coord = self.map_view_coord_with(&self.view, &self.active, &coord2d)?;
         self.set_formula_coord(coord, expr);
         Ok(())
     }
 
-    pub fn set_formula_coord(&mut self, coord: Coord, expr: Expr) {
+    /// Remove both rule and state without advancing or recomputing other cells.
+    pub fn clear_cell(&mut self, key: &str) -> Result<(), String> {
+        self.writable(&self.active)?;
+        let cell = Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
+        let coord = self.map_view_coord(&cell)?;
         if let Some(tensor) = self.tensors.get_mut(&self.active) {
-            tensor.formulas.insert(coord, expr);
+            tensor.formulas.remove(&coord);
+            tensor.inputs.remove(&coord);
+            tensor.state_prev.remove(&coord);
+            tensor.state_curr.remove(&coord);
+            self.refresh_immediate();
         }
+        Ok(())
     }
 
-    pub fn set_formula_coord_in(&mut self, tensor_name: &str, coord: Coord, expr: Expr) -> Result<(), String> {
+    pub fn set_formula_coord(&mut self, coord: Coord, expr: Expr) {
+        let _ = self.set_formula_coord_in(&self.active.clone(), coord, expr);
+    }
+
+    pub fn set_formula_coord_in(
+        &mut self,
+        tensor_name: &str,
+        coord: Coord,
+        expr: Expr,
+    ) -> Result<(), String> {
+        self.writable(tensor_name)?;
         match self.tensors.get_mut(tensor_name) {
             Some(tensor) => {
                 tensor.formulas.insert(coord, expr);
+                if tensor_name == self.active {
+                    self.refresh_immediate();
+                }
                 Ok(())
             }
             None => Err(format!("Tensor '{}' not found", tensor_name)),
@@ -227,7 +293,9 @@ impl Engine {
     }
 
     pub fn set_input(&mut self, key: &str, value: Value) -> Result<(), String> {
-        let coord2d = Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
+        self.writable(&self.active)?;
+        let coord2d =
+            Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
         let coord = self.map_view_coord_with(&self.view, &self.active, &coord2d)?;
         self.set_input_coord(coord, value);
         self.recompute_active();
@@ -235,15 +303,22 @@ impl Engine {
     }
 
     pub fn set_input_coord(&mut self, coord: Coord, value: Value) {
-        if let Some(tensor) = self.tensors.get_mut(&self.active) {
-            tensor.inputs.insert(coord, value);
-        }
+        let _ = self.set_input_coord_in(&self.active.clone(), coord, value);
     }
 
-    pub fn set_input_coord_in(&mut self, tensor_name: &str, coord: Coord, value: Value) -> Result<(), String> {
+    pub fn set_input_coord_in(
+        &mut self,
+        tensor_name: &str,
+        coord: Coord,
+        value: Value,
+    ) -> Result<(), String> {
+        self.writable(tensor_name)?;
         match self.tensors.get_mut(tensor_name) {
             Some(tensor) => {
                 tensor.inputs.insert(coord, value);
+                if tensor_name == self.active {
+                    self.refresh_immediate();
+                }
                 Ok(())
             }
             None => Err(format!("Tensor '{}' not found", tensor_name)),
@@ -251,19 +326,24 @@ impl Engine {
     }
 
     pub fn set_state_coord(&mut self, coord: Coord, value: Value) {
-        if let Some(tensor) = self.tensors.get_mut(&self.active) {
-            tensor.inputs.remove(&coord);
-            tensor.state_curr.insert(coord.clone(), value.clone());
-            tensor.state_prev.insert(coord, value);
-        }
+        let _ = self.set_state_coord_in(&self.active.clone(), coord, value);
     }
 
-    pub fn set_state_coord_in(&mut self, tensor_name: &str, coord: Coord, value: Value) -> Result<(), String> {
+    pub fn set_state_coord_in(
+        &mut self,
+        tensor_name: &str,
+        coord: Coord,
+        value: Value,
+    ) -> Result<(), String> {
+        self.writable(tensor_name)?;
         match self.tensors.get_mut(tensor_name) {
             Some(tensor) => {
                 tensor.inputs.remove(&coord);
                 tensor.state_curr.insert(coord.clone(), value.clone());
                 tensor.state_prev.insert(coord, value);
+                if tensor_name == self.active {
+                    self.refresh_immediate();
+                }
                 Ok(())
             }
             None => Err(format!("Tensor '{}' not found", tensor_name)),
@@ -271,7 +351,9 @@ impl Engine {
     }
 
     pub fn clear_input(&mut self, key: &str) -> Result<(), String> {
-        let coord2d = Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
+        self.writable(&self.active)?;
+        let coord2d =
+            Coord::from_str(key).ok_or_else(|| format!("Invalid cell reference {}", key))?;
         let coord = self.map_view_coord_with(&self.view, &self.active, &coord2d)?;
         if let Some(tensor) = self.tensors.get_mut(&self.active) {
             tensor.inputs.remove(&coord);
@@ -313,13 +395,20 @@ impl Engine {
     }
 
     pub fn recompute_active(&mut self) {
+        if self.tensors[&self.active].immediate {
+            return self.refresh_immediate();
+        }
         let tensor_name = self.active.clone();
         let (formulas, inputs, state_prev) = {
             let tensor = self
                 .tensors
                 .get(&tensor_name)
                 .expect("active tensor missing");
-            (tensor.formulas.clone(), tensor.inputs.clone(), tensor.state_prev.clone())
+            (
+                tensor.formulas.clone(),
+                tensor.inputs.clone(),
+                tensor.state_prev.clone(),
+            )
         };
 
         let mut next = state_prev.clone();
@@ -347,7 +436,10 @@ impl Engine {
     }
 
     pub fn get_values_in_range(&self, coords: &[Coord]) -> Vec<(Coord, Value)> {
-        let tensor = self.tensors.get(&self.active).expect("active tensor missing");
+        let tensor = self
+            .tensors
+            .get(&self.active)
+            .expect("active tensor missing");
         coords
             .iter()
             .filter_map(|coord2d| {
@@ -363,7 +455,10 @@ impl Engine {
     }
 
     pub fn get_all_coords_in_view(&self) -> Vec<Coord> {
-        let tensor = self.tensors.get(&self.active).expect("active tensor missing");
+        let tensor = self
+            .tensors
+            .get(&self.active)
+            .expect("active tensor missing");
         let mut coords = Vec::new();
         for coord in tensor.state_curr.keys() {
             if let Some(view_coord) = self.project_to_view(coord) {
@@ -374,7 +469,10 @@ impl Engine {
     }
 
     pub fn get_all_coords(&self) -> Vec<Coord> {
-        let tensor = self.tensors.get(&self.active).expect("active tensor missing");
+        let tensor = self
+            .tensors
+            .get(&self.active)
+            .expect("active tensor missing");
         tensor.state_curr.keys().cloned().collect()
     }
 
@@ -450,6 +548,10 @@ impl Engine {
 
     fn tick_internal(&mut self, coords: Option<&[Coord]>) -> Vec<Effect> {
         let tensor_name = self.active.clone();
+        if self.tensors[&tensor_name].immediate {
+            self.refresh_immediate();
+            return vec![];
+        }
         // Advance temporal state
         if let Some(tensor) = self.tensors.get_mut(&tensor_name) {
             tensor.state_prev = tensor.state_curr.clone();
@@ -460,7 +562,11 @@ impl Engine {
                 .tensors
                 .get(&tensor_name)
                 .expect("active tensor missing");
-            (tensor.formulas.clone(), tensor.inputs.clone(), tensor.state_prev.clone())
+            (
+                tensor.formulas.clone(),
+                tensor.inputs.clone(),
+                tensor.state_prev.clone(),
+            )
         };
 
         let allowed: Option<HashSet<Coord>> = coords.map(|c| c.iter().cloned().collect());
@@ -522,17 +628,18 @@ impl Engine {
                         .collect();
                     let mut coords = Vec::new();
                     for c in coords_2d {
-                    if let Ok(mapped) = self.map_view_coord_with(&self.view, &self.active, &c) {
-                        coords.push(mapped);
+                        if let Ok(mapped) = self.map_view_coord_with(&self.view, &self.active, &c) {
+                            coords.push(mapped);
+                        }
                     }
-                }
                     let new_effects = self.tick_internal(Some(&coords));
                     self.pending_effects.extend(new_effects);
                 }
                 Effect::Command { origin, command } => {
                     // Command effects are executed by the CLI layer.
                     // Requeue and stop to preserve ordering.
-                    self.pending_effects.push_front(Effect::Command { origin, command });
+                    self.pending_effects
+                        .push_front(Effect::Command { origin, command });
                     break;
                 }
             }
@@ -541,6 +648,33 @@ impl Engine {
     }
 
     fn eval(
+        &self,
+        expr: &Expr,
+        tensor_name: &str,
+        view: &View,
+        self_coord: Option<&Coord>,
+        locals: &HashMap<String, Value>,
+        relative_tensor_name: &str,
+    ) -> Value {
+        let depth = self.depth.get();
+        if depth >= 96 {
+            self.fault.replace(Some("Evaluation depth exceeded".into()));
+            return Value::Error("Evaluation depth exceeded".into());
+        }
+        self.depth.set(depth + 1);
+        let value = self.eval_inner(
+            expr,
+            tensor_name,
+            view,
+            self_coord,
+            locals,
+            relative_tensor_name,
+        );
+        self.depth.set(depth);
+        value
+    }
+
+    fn eval_inner(
         &self,
         expr: &Expr,
         tensor_name: &str,
@@ -573,6 +707,14 @@ impl Engine {
                         return self.read_cell_value(tensor, &coord, Value::Int(0));
                     }
                 }
+                // A fork can preview its own changes before import. Sibling
+                // definitions are lexical, dependencies use the import table.
+                if let Some(coord) = tensor.symbols.get(name) {
+                    return self.read_cell_value(tensor, coord, Value::Empty);
+                }
+                if let Some((module, coord)) = self.exports.get(name) {
+                    return self.read_cell_value(&self.tensors[module], coord, Value::Empty);
+                }
                 Value::Empty
             }
 
@@ -585,13 +727,16 @@ impl Engine {
                 let coord = Coord(coords.clone());
                 match self.tensors.get(name) {
                     Some(target) => {
+                        if target.immediate {
+                            return self.read_cell_value(target, &coord, Value::Empty);
+                        }
                         // Cross-tensor refs should work even if that tensor hasn't been ticked yet.
                         // If there's no current state value, lazily evaluate the referenced formula.
                         if let Some(v) = target.inputs.get(&coord) {
                             return v.clone();
                         }
                         if let Some(v) = target.state_curr.get(&coord) {
-                            return v.clone();
+                            return v.plain().clone();
                         }
                         if let Some(expr) = target.formulas.get(&coord) {
                             let target_view = if name == tensor_name {
@@ -714,30 +859,93 @@ impl Engine {
 
             Expr::Call(func_expr, arg_exprs) => {
                 if let Expr::Ref(name) = &**func_expr {
-                    if name == "tick" && arg_exprs.is_empty() {
-                        return Value::Effect(Effect::Tick);
-                    }
-                    if name == "sum" && !arg_exprs.is_empty() {
-                        let arg_val = self.eval(
-                            &arg_exprs[0],
+                    // Only atomic operations live here. All public functions,
+                    // including sum, flat and tick, are first-class std cells.
+                    let arg = |i: usize| {
+                        self.eval(
+                            &arg_exprs[i],
                             tensor_name,
                             view,
                             self_coord,
                             locals,
                             relative_tensor_name,
-                        );
-                        return Value::Int(self.sum_value(&arg_val));
-                    }
-                    if name == "flat" && !arg_exprs.is_empty() {
-                        let arg_val = self.eval(
-                            &arg_exprs[0],
-                            tensor_name,
-                            view,
-                            self_coord,
-                            locals,
-                            relative_tensor_name,
-                        );
-                        return Value::Array(self.flatten_value(&arg_val));
+                        )
+                    };
+                    match (name.as_str(), arg_exprs.len()) {
+                        ("__tick", 0) => return Value::Effect(Effect::Tick),
+                        (
+                            "__paint" | "__sin" | "__sample" | "__shape" | "__pixel" | "__rms"
+                            | "__fft" | "__svf" | "__mix" | "__composite",
+                            count,
+                        ) => {
+                            return crate::media::intrinsic(
+                                name,
+                                &(0..count).map(arg).collect::<Vec<_>>(),
+                            );
+                        }
+                        ("__port", 1) => {
+                            if let Value::Int(id) = arg(0) {
+                                return self.ports.get(&id).cloned().unwrap_or_else(|| {
+                                    if id < 2 {
+                                        Value::Array(vec![])
+                                    } else {
+                                        Value::Empty
+                                    }
+                                });
+                            }
+                            return Value::Error("Expected a port number".into());
+                        }
+                        ("__indices", 1) => {
+                            if let Value::Array(xs) = arg(0) {
+                                return Value::Array(
+                                    (0..xs.len() as i64).map(Value::Int).collect(),
+                                );
+                            }
+                            return Value::Error("Expected an array".into());
+                        }
+                        ("__int", 1) => {
+                            return Value::Int(match arg(0) {
+                                Value::Int(n) => n,
+                                Value::Bool(b) => i64::from(b),
+                                _ => 0,
+                            });
+                        }
+                        ("__push", 2) => {
+                            let Value::Array(mut xs) = arg(0) else {
+                                return Value::Error("push expects an array".into());
+                            };
+                            xs.push(arg(1));
+                            return Value::Array(xs);
+                        }
+                        ("__fold", 4) => {
+                            let f = arg(0);
+                            let mut acc = arg(1);
+                            let mut stack = match arg(2) {
+                                Value::Array(mut items) | Value::Set(mut items) => {
+                                    items.reverse();
+                                    items
+                                }
+                                x => vec![x],
+                            };
+                            let deep = self.is_truthy(&arg(3));
+                            while let Some(x) = stack.pop() {
+                                match x {
+                                    Value::Array(items) | Value::Set(items) if deep => {
+                                        stack.extend(items.into_iter().rev());
+                                    }
+                                    item => {
+                                        acc = self.apply_call(
+                                            f.clone(),
+                                            vec![acc, item],
+                                            self_coord,
+                                            relative_tensor_name,
+                                        );
+                                    }
+                                }
+                            }
+                            return acc;
+                        }
+                        _ => {}
                     }
                 }
 
@@ -767,7 +975,16 @@ impl Engine {
             Expr::Array(items) => {
                 let v = items
                     .iter()
-                    .map(|e| self.eval(e, tensor_name, view, self_coord, locals, relative_tensor_name))
+                    .map(|e| {
+                        self.eval(
+                            e,
+                            tensor_name,
+                            view,
+                            self_coord,
+                            locals,
+                            relative_tensor_name,
+                        )
+                    })
                     .collect();
                 Value::Array(v)
             }
@@ -775,7 +992,16 @@ impl Engine {
             Expr::Set(items) => {
                 let v = items
                     .iter()
-                    .map(|e| self.eval(e, tensor_name, view, self_coord, locals, relative_tensor_name))
+                    .map(|e| {
+                        self.eval(
+                            e,
+                            tensor_name,
+                            view,
+                            self_coord,
+                            locals,
+                            relative_tensor_name,
+                        )
+                    })
                     .collect();
                 Value::Set(v)
             }
@@ -783,15 +1009,36 @@ impl Engine {
             Expr::Dict(items) => {
                 let mut d = Vec::new();
                 for (k, v_expr) in items {
-                    let v = self.eval(v_expr, tensor_name, view, self_coord, locals, relative_tensor_name);
+                    let v = self.eval(
+                        v_expr,
+                        tensor_name,
+                        view,
+                        self_coord,
+                        locals,
+                        relative_tensor_name,
+                    );
                     d.push((k.clone(), v));
                 }
                 Value::Dict(d)
             }
 
             Expr::Range(start, end) => {
-                let s = self.eval(start, tensor_name, view, self_coord, locals, relative_tensor_name);
-                let e = self.eval(end, tensor_name, view, self_coord, locals, relative_tensor_name);
+                let s = self.eval(
+                    start,
+                    tensor_name,
+                    view,
+                    self_coord,
+                    locals,
+                    relative_tensor_name,
+                );
+                let e = self.eval(
+                    end,
+                    tensor_name,
+                    view,
+                    self_coord,
+                    locals,
+                    relative_tensor_name,
+                );
                 if let (Value::Int(s_val), Value::Int(e_val)) = (s, e) {
                     Value::Range(s_val, e_val)
                 } else {
@@ -800,7 +1047,14 @@ impl Engine {
             }
 
             Expr::Member(obj_expr, key) => {
-                let obj = self.eval(obj_expr, tensor_name, view, self_coord, locals, relative_tensor_name);
+                let obj = self.eval(
+                    obj_expr,
+                    tensor_name,
+                    view,
+                    self_coord,
+                    locals,
+                    relative_tensor_name,
+                );
                 if let Value::Dict(pairs) = obj {
                     for (k, v) in pairs {
                         if k == *key {
@@ -812,8 +1066,22 @@ impl Engine {
             }
 
             Expr::Index(obj_expr, idx_expr) => {
-                let obj = self.eval(obj_expr, tensor_name, view, self_coord, locals, relative_tensor_name);
-                let idx = self.eval(idx_expr, tensor_name, view, self_coord, locals, relative_tensor_name);
+                let obj = self.eval(
+                    obj_expr,
+                    tensor_name,
+                    view,
+                    self_coord,
+                    locals,
+                    relative_tensor_name,
+                );
+                let idx = self.eval(
+                    idx_expr,
+                    tensor_name,
+                    view,
+                    self_coord,
+                    locals,
+                    relative_tensor_name,
+                );
                 match (obj, idx) {
                     (Value::Array(arr), Value::Int(i)) => {
                         if i >= 0 && (i as usize) < arr.len() {
@@ -904,19 +1172,17 @@ impl Engine {
                 }
             }
 
-            Expr::Effect(effect) => {
-                match &**effect {
-                    Effect::Tick => Value::Effect(Effect::Tick),
-                    Effect::TickRange(range) => Value::Effect(Effect::TickRange(range.clone())),
-                    Effect::Command { command, .. } => {
-                        let origin = self_coord.map(|c| (tensor_name.to_string(), c.0.clone()));
-                        Value::Effect(Effect::Command {
-                            origin,
-                            command: command.clone(),
-                        })
-                    }
+            Expr::Effect(effect) => match &**effect {
+                Effect::Tick => Value::Effect(Effect::Tick),
+                Effect::TickRange(range) => Value::Effect(Effect::TickRange(range.clone())),
+                Effect::Command { command, .. } => {
+                    let origin = self_coord.map(|c| (tensor_name.to_string(), c.0.clone()));
+                    Value::Effect(Effect::Command {
+                        origin,
+                        command: command.clone(),
+                    })
                 }
-            }
+            },
 
             Expr::Assign(_, _) => Value::Empty,
             Expr::AssignRel(_, _) => Value::Empty,
@@ -933,7 +1199,7 @@ impl Engine {
         }
     }
 
-    fn apply_call(
+    pub(crate) fn apply_call(
         &self,
         func: Value,
         args: Vec<Value>,
@@ -963,7 +1229,7 @@ impl Engine {
                     };
                 }
 
-                let mut new_locals = env.clone();
+                let mut new_locals = env;
                 for (i, name) in params.iter().enumerate() {
                     if let Some(val) = all_args.get(i) {
                         new_locals.insert(name.clone(), val.clone());
@@ -991,14 +1257,87 @@ impl Engine {
     }
 
     fn read_cell_value(&self, tensor: &Tensor, coord: &Coord, default: Value) -> Value {
+        match self.cell_output(tensor, coord, default) {
+            Value::Painted(value, _) => *value,
+            value => value,
+        }
+    }
+
+    fn cell_output(&self, tensor: &Tensor, coord: &Coord, default: Value) -> Value {
         if let Some(v) = tensor.inputs.get(coord) {
             return v.clone();
         }
-        tensor
-            .state_prev
-            .get(coord)
-            .cloned()
-            .unwrap_or(default)
+        if !tensor.immediate {
+            return tensor.state_prev.get(coord).cloned().unwrap_or(default);
+        }
+        if !std::ptr::eq(tensor, &self.tensors[&self.active])
+            || !tensor.formulas.contains_key(coord)
+        {
+            return tensor.state_curr.get(coord).cloned().unwrap_or(default);
+        }
+        if let Some(cached) = self.memo.borrow().get(coord) {
+            if let Some(Value::Error(error)) = cached {
+                self.fault.replace(Some(error.clone()));
+            }
+            return cached.clone().unwrap_or_else(|| {
+                let error = format!("Immediate cycle at {}", coord.to_cell_name());
+                self.fault.replace(Some(error.clone()));
+                Value::Error(error)
+            });
+        }
+        self.memo.borrow_mut().insert(coord.clone(), None);
+        // A failing sibling must not poison a later, independent dependency.
+        let prior_fault = self.fault.take();
+        let mut value = self.eval(
+            &tensor.formulas[coord],
+            &self.active,
+            &self.view,
+            Some(coord),
+            &HashMap::new(),
+            &self.active,
+        );
+        if let Value::Error(error) = &value {
+            self.fault.borrow_mut().get_or_insert_with(|| error.clone());
+        }
+        if let Some(error) = self.fault.borrow().as_ref() {
+            value = Value::Error(error.clone());
+        }
+        if matches!(value, Value::Effect(_)) {
+            value = Value::Error("Effects require temporal mode".into());
+        }
+        if prior_fault.is_some() {
+            self.fault.replace(prior_fault);
+        }
+        self.memo
+            .borrow_mut()
+            .insert(coord.clone(), Some(value.clone()));
+        value
+    }
+
+    pub fn set_immediate(&mut self, enabled: bool) -> Result<(), String> {
+        self.writable(&self.active)?;
+        if !enabled && self.modules.contains_key(&self.active) {
+            return Err("Imported libraries must stay immediate".into());
+        }
+        self.tensors.get_mut(&self.active).unwrap().immediate = enabled;
+        self.refresh_immediate();
+        Ok(())
+    }
+
+    pub(crate) fn refresh_immediate(&mut self) {
+        let tensor = &self.tensors[&self.active];
+        if !tensor.immediate || tensor.sealed {
+            return;
+        }
+        let mut next = tensor.state_curr.clone();
+        for coord in tensor.formulas.keys() {
+            self.fault.take();
+            next.insert(coord.clone(), self.cell_output(tensor, coord, Value::Empty));
+        }
+        self.memo.get_mut().clear();
+        self.fault.take();
+        next.extend(tensor.inputs.clone());
+        self.tensors.get_mut(&self.active).unwrap().state_curr = next;
     }
 
     fn eval_rel_range(&self, tensor: &Tensor, self_coord: &Coord, specs: &[IndexSpec]) -> Value {
@@ -1051,36 +1390,6 @@ impl Engine {
         }
 
         walk(self, tensor, specs, &base, 0)
-    }
-
-    fn flatten_value(&self, value: &Value) -> Vec<Value> {
-        match value {
-            Value::Array(items) => {
-                let mut out = Vec::new();
-                for item in items {
-                    out.extend(self.flatten_value(item));
-                }
-                out
-            }
-            Value::Set(items) => {
-                let mut out = Vec::new();
-                for item in items {
-                    out.extend(self.flatten_value(item));
-                }
-                out
-            }
-            _ => vec![value.clone()],
-        }
-    }
-
-    fn sum_value(&self, value: &Value) -> i64 {
-        match value {
-            Value::Int(n) => *n,
-            Value::Bool(b) => if *b { 1 } else { 0 },
-            Value::Array(items) => items.iter().map(|v| self.sum_value(v)).sum(),
-            Value::Set(items) => items.iter().map(|v| self.sum_value(v)).sum(),
-            _ => 0,
-        }
     }
 
     fn apply_op(&self, op: &Op, l: Value, r: Value) -> Value {

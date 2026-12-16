@@ -1,0 +1,131 @@
+// SheetLang standard library. A exports the function in B. C is an executable
+// example; D documents the row. The engine publishes the sheet before beat 1.
+A1 = "abs"
+B1 = (x) => if x < 0 then -x else x
+C1 = abs(-7)
+D1 = "Distance from zero."
+
+A2 = "min"
+B2 = (a,b) => if a < b then a else b
+C2 = min(3,9)
+D2 = "Smaller of two numbers."
+
+A3 = "max"
+B3 = (a,b) => if a > b then a else b
+C3 = max(3,9)
+D3 = "Larger of two numbers."
+
+A4 = "clamp"
+B4 = (x,low,high) => max(low,min(x,high))
+C4 = clamp(42,0,10)
+D4 = "Limit a number to an inclusive interval."
+
+A5 = "mod"
+B5 = (n,m) => n-(n/m)*m
+C5 = mod(17,5)
+D5 = "Remainder after truncating division. Takes the sign of n."
+
+A6 = "sign"
+B6 = (x) => if x == 0 then 0 else if x < 0 then -1 else 1
+C6 = sign(-8)
+D6 = "Negative, zero or positive as -1, 0 or 1."
+
+A7 = "number"
+B7 = (x) => __int(x)
+C7 = number(3 > 1)
+D7 = "Numbers pass through. True becomes 1, other values become 0."
+
+A8 = "push"
+B8 = (xs,x) => __push(xs,x)
+C8 = push([2,3],5)
+D8 = "Append one value to an array."
+
+A9 = "fold"
+B9 = (f,seed,xs) => __fold(f,seed,xs,false)
+C9 = fold((a,x) => a*x,1,[2,3,4])
+D9 = "Accumulate left to right with f(accumulator,item)."
+
+A10 = "leaves"
+B10 = (f,seed,xs) => __fold(f,seed,xs,true)
+C10 = leaves(max,0,[[1,8],[4,5]])
+D10 = "Fold over all leaves of nested arrays, sets or ranges of cells."
+
+A11 = "sum"
+B11 = (xs) => leaves((a,x) => a+number(x),0,xs)
+C11 = sum([1,[2,3],true])
+D11 = "Total every numeric leaf. Blank cells count as zero."
+
+A12 = "flat"
+B12 = (xs) => leaves(push,[],xs)
+C12 = flat([[1,2],[3,4]])
+D12 = "Flatten nested arrays, sets or a rectangle of cells."
+
+A13 = "map"
+B13 = (f,xs) => fold((a,x) => push(a,f(x)),[],xs)
+C13 = map(abs,[-2,3,-5])
+D13 = "Apply a function to each item, returning a new array."
+
+A14 = "filter"
+B14 = (f,xs) => fold((a,x) => if f(x) then push(a,x) else a,[],xs)
+C14 = filter((x) => x > 2,[1,4,2,8])
+D14 = "Keep the items for which the function is truthy."
+
+A15 = "length"
+B15 = (xs) => fold((n,x) => n+1,0,xs)
+C15 = length([[1,2],[3,4]])
+D15 = "Count top-level items, including empty cells."
+
+A16 = "any"
+B16 = (xs) => fold((a,x) => a || !!x,false,xs)
+C16 = any([0,0,3])
+D16 = "True if at least one item is truthy."
+
+A17 = "all"
+B17 = (xs) => fold((a,x) => a && !!x,true,xs)
+C17 = all([1,0,2])
+D17 = "True if every item is truthy."
+
+A18 = "compose"
+B18 = (f,g,x) => f(g(x))
+C18 = compose(abs,(x) => x-4,1)
+D18 = "Apply g first, then f. Supply just the functions to make a new one."
+
+A19 = "twice"
+B19 = (f,x) => f(f(x))
+C19 = twice((n) => n*2,3)
+D19 = "Apply the same function twice in one beat."
+
+A20 = "flip"
+B20 = (f,a,b) => f(b,a)
+C20 = flip((a,b) => a-b,2,9)
+D20 = "Call a binary function with its arguments reversed."
+
+A21 = "xor"
+B21 = (a,b) => (!!a) != (!!b)
+C21 = xor(1,0)
+D21 = "True if exactly one input is truthy."
+
+A22 = "left"
+B22 = () => @[-1,0]
+C22 = if left() then 1 else 0
+D22 = "Read the caller’s left neighbor on the previous beat."
+
+A23 = "above"
+B23 = () => @[0,-1]
+C23 = above()
+D23 = "Read the cell above the caller on the previous beat."
+
+A24 = "here"
+B24 = () => @[0,0]
+C24 = here
+D24 = "Read the caller’s own previous value. Useful for feedback."
+
+A25 = "neighbors"
+B25 = () => [@[-1,0],@[1,0],@[0,-1],@[0,1]]
+C25 = length(neighbors())
+D25 = "Read west, east, north and south at the call site."
+
+A26 = "tick"
+B26 = () => __tick()
+C26 = tick
+D26 = "Queue a clock effect when called. Available outside puzzles only."

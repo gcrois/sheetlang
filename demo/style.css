@@ -1,0 +1,125 @@
+* { box-sizing: border-box }
+:root { --ink: #20252d; --line: #dce0e6; --blue: #2853db; --mono: 'SFMono-Regular', Consolas, monospace }
+html, body { overscroll-behavior: none; overflow: hidden }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; color: var(--ink); font: 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; user-select: none }
+header, nav, footer, .group, button, .inspect { display: flex; align-items: center }
+header, nav, footer { padding: 0 20px; gap: 16px; border-bottom: 1px solid var(--line) }
+header { height: 68px; display: grid; grid-template-columns: 1fr auto 1fr }
+.group { gap: 4px }
+.actions { justify-self: end }
+.actions a { text-decoration: none; white-space: nowrap; color: var(--blue); font-weight: 600; padding: 6px }
+.actions a:hover { text-decoration: underline }
+@media (max-width: 520px) { .actions a { font-size: 12px; padding: 2px } .actions button { padding-inline: 5px } .name #example { max-width: 114px } .name .mark { display:none } }
+@media (max-width: 355px) { .name #example { max-width: 80px } }
+.mark { width: 24px; color: var(--blue); margin-right: 6px }
+strong { font-size: 19px; letter-spacing: -.7px }
+.slash { margin: 0 6px 0 12px; color: #b4bbc5; font-size: 19px }
+button, select { color: inherit; background: none; border: none; border-radius: 6px; padding: 0 11px; font-size: 14px; font-family: inherit; font-weight: 500; height: 34px; gap: 7px; cursor: pointer; white-space: nowrap; justify-content: center }
+button:hover, select:hover { background-color: #edf0f5 }
+button:active { transform: translateY(1px) }
+button:disabled { opacity: .33; cursor: default; background: none }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--blue) }
+button svg { width: 17px; height: 17px }
+#undo svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+select { appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%23606a7c' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center / 12px; padding-right: 26px }
+#play { background: var(--ink); color: white; width: 94px; font-weight: 600 }
+#play:hover { background: #434959 }
+#speed { width: 78px }
+.counter, .inspect, .stats, #fit { font: 12px var(--mono); font-variant-numeric: tabular-nums }
+.counter { width: 94px; padding-left: 16px; border-left: 1px solid var(--line); line-height: 22px; color: #626b7b }
+#clear { border: 1px solid var(--line) }
+nav { min-height: 54px; background: #fafbfc; padding-block: 7px; gap: 14px }
+.lenses { padding: 3px; gap: 0; background: #e9ecf1; border-radius: 8px }
+.lenses button { height: 28px; color: #576173 }
+.lenses [aria-pressed=true] { background: #fff; box-shadow: 0 1px 3px #18243829; color: var(--ink) }
+#brushes button { height: 31px }
+#brushes [aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, white) }
+.symbol { font: bold 17px var(--mono); color: var(--accent) }
+.inspect { margin-left: auto; gap: 12px; white-space: nowrap }
+.fx { font: italic 17px Georgia, serif; color: #838c9a; border-left: 1px solid var(--line); padding-left: 14px }
+#value { color: #697284 }
+#expression { width: 84px }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: crosshair }
+footer { justify-content: space-between; height: 42px; border-top: 1px solid var(--line); color: #545f6f; font-size: 12px }
+[hidden] { display: none }
+.geometry { gap: 5px }
+.geometry button, #topology { height: 28px; font-size: 13px }
+#topology { background-color: #eef1f6; color: var(--ink); min-width: 87px }
+#views button { padding-inline: 8px; height: 23px; font-size: 12px }
+#views [aria-pressed=true] { color: var(--blue) }
+#embedding { display:block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--blue); background: #e8eeff; font: 12px var(--mono) }
+#embedding[hidden] { display:none }
+#embeddingDialog { max-width: min(520px,94vw); line-height: 1.5 }
+#mapping { width: 94%; padding: 9px; font: 14px var(--mono); border: 1px solid #ccd6ee; border-radius: 6px }
+#embeddingForm .group { justify-content: end }
+#mappingError { color: #a32a46; overflow-wrap: anywhere }
+#mapApply { background: var(--blue); color: white }
+@media (max-width: 650px) { #embedding { max-width: 65px; padding-inline: 4px } .geometry:has(#embedding:not([hidden])) #dimensions { display: none } }
+#source, #dial { background: #e8eeff; color: var(--blue) }
+#engine { font: bold 11px var(--mono); color: #196349; background: #def2eb; padding: 4px 7px; border-radius: 4px }
+#coreTools { gap: 10px; font-size: 13px; white-space: nowrap }
+.core .inspect { min-width: 0 }
+.core #expression { width: auto; max-width: 38vw; text-overflow: ellipsis; overflow: hidden }
+.core #topology:disabled, .core #dimensions:disabled { opacity: 1; color: #657087; cursor: default }
+#programDialog { max-width: 94vw; width: 810px; padding: 21px }
+#programDialog .group { justify-content: space-between }
+#programDialog p { color: #556179; line-height: 1.5 }
+#script { display: block; width: 100%; height: 53dvh; resize: vertical; padding: 16px; border-radius: 7px; border: 1px solid var(--line); background: #f6f8fc; font: 13px/1.55 var(--mono); color: #1b3365 }
+#scriptError { display: block; color: #ab2636; margin: 10px 0; max-height: 7vh; overflow: auto }
+#run { background: var(--blue); color: white }
+#dimensions { padding: 0 7px; font: 12px var(--mono) }
+.stats { gap: 8px; margin-left: 10px; white-space: nowrap }
+dialog { border: 0; border-radius: 12px; padding: 24px; color: var(--ink); max-width: min(340px,90vw); box-shadow: 0 15px 60px #20306033 }
+dialog::backdrop { background: #101a3166 }
+#shape .group { margin-top: 16px; gap: 12px; justify-content: end }
+#shape label { flex: 1 }
+#shape input { display: block; width: 100%; margin-top: 6px; padding: 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px }
+#shape p { font-size: 13px; line-height: 1.45; color: #60697a }
+#apply { background: var(--blue); color: white }
+.stats i { height: 9px; width: 9px; background: var(--blue); border-radius: 2px }
+.zoom { gap: 1px }
+.zoom button { font-size: 18px; height: 28px }
+#fit { min-width: 56px; padding: 0 }
+@media (max-width: 1070px) {
+  header, nav, footer { padding-inline: 10px; gap: 7px }
+  header { display: flex; justify-content: space-between }
+  .counter, .slash { display: none }
+  .name { gap: 2px }
+  .mark { width: 20px }
+  #example { padding-left: 6px }
+  .inspect { gap: 6px }
+  button { padding-inline: 8px }
+}
+@media (max-width: 1070px) { #hint { display: none } }
+@media (max-width: 865px) {
+  header { height: auto; display: grid; grid-template-columns: 1fr auto; padding-block: 7px }
+  .transport { grid-row: 2; grid-column: 1 / -1 }
+  .counter { display: block; margin-left: auto }
+  .slash { display: inline; margin: 0 1px 0 6px }
+  nav { flex-wrap: wrap }
+  .inspect { order: 1 }
+  #brushes { order: 2; width: 100%; overflow-x: auto }
+  .stats { display: none }
+  .core .name strong, .core .slash { display: none }
+  .core .stats { display: flex; margin: 0; font-size: 11px }
+  .core .stats i, .core #dimensions, .core #topology { display: none }
+  #coreTools { width: 100%; order: 2; font-size: 12px }
+  .core #expression { max-width: 22vw }
+  .geometry { gap: 2px }
+  .zoom button { padding-inline: 5px }
+  #frame { display: none }
+  #dimensions { padding: 0 3px }
+  #topology { min-width: 0 }
+  #brushes button { gap: 4px }
+  .inspect { min-width: 0; overflow: hidden }
+  #address { text-overflow: ellipsis; overflow: hidden }
+  strong { font-size: 16px }
+  button, select { font-size: 12px; padding-inline: 6px }
+  select { padding-right: 21px; background-position: right 5px center }
+  #expression { width: 70px }
+  .fx { padding-left: 6px }
+}
+@media (max-width: 610px) { .slash, .name strong { display: none } .name #example {max-width: min(32vw, 155px)} }
+@media (max-width: 390px) { .name #example {max-width: calc(100vw - 270px)} .actions {gap:2px} }
+@media (max-width: 430px) { #views button { padding-inline: 4px } #dimensions { font-size: 10px } #example { max-width: 138px } }
+@media (max-width: 360px) { #dimensions, .core .mark { display: none } #example { max-width: 118px } }

@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+/>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  html,
+  body,
+  #root,
+  canvas {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+  body {
+    font: 14px system-ui;
+    color: #f1f6ff;
+    background: #101933;
+  }
+  #root {
+    display: grid;
+    place-content: center;
+  }
+  pre {
+    white-space: pre-wrap;
+    color: #ffc2bb;
+    font: 12px monospace;
+    margin: 6px;
+  }
+</style>
+<style id="custom"></style>
+<div id="root"></div>
+<script src="frame.js"></script>

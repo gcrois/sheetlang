@@ -1,0 +1,241 @@
+#switch {
+  color: var(--blue);
+  font: 600 13px system-ui;
+  white-space: nowrap;
+}
+header {
+  flex-wrap: wrap;
+}
+nav a {
+  padding: 8px 12px;
+  border-radius: 7px;
+  font: 600 13px system-ui;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+nav a:hover {
+  background: #edf1ff;
+}
+nav a[aria-current] {
+  color: white;
+  background: var(--blue);
+}
+[data-sheet] .sky {
+  display: none;
+}
+[data-sheet] #task {
+  font-size: 15px;
+}
+#devices:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+#devices button {
+  padding-inline: 8px;
+}
+#devices button[aria-pressed='true'] {
+  background: #087556;
+  color: white;
+}
+#capture[aria-pressed='true'] {
+  background: #a32a46;
+}
+#deviceStatus,
+#devices small {
+  width: 100%;
+  color: var(--muted);
+}
+#deviceStatus {
+  font: 12px var(--mono);
+}
+#inspect {
+  border-top: 1px solid var(--line);
+  background: white;
+  margin-top: auto;
+  font: 13px var(--mono);
+}
+#inspect canvas {
+  margin-top: 10px;
+  width: 100%;
+  border-radius: 6px;
+  background: #101933;
+}
+#inspectValue {
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+  color: var(--green);
+  max-height: 9em;
+  overflow: auto;
+}
+#still {
+  max-width: 96vw;
+  width: fit-content;
+  padding: 12px;
+  background: #101933;
+}
+#still canvas {
+  display: block;
+  clear: both;
+  max-width: none;
+}
+#still form {
+  position: sticky;
+  top: 0;
+  left: 0;
+  float: none;
+  margin-bottom: 8px;
+  width: fit-content;
+}
+.tok-string {
+  color: #a33a5a;
+}
+#grid td iframe {
+  border: 0;
+}
+#grid td:has(iframe) {
+  height: 112px;
+}
+#grid td :is(canvas, iframe) {
+  pointer-events: none;
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 3px;
+}
+#grid td.active iframe {
+  pointer-events: auto;
+}
+#grid td:has(canvas, iframe) span {
+  opacity: 0;
+}
+#grid td[data-label] {
+  padding-top: 19px;
+  height: 52px;
+}
+#grid td[data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  top: 5px;
+  left: 9px;
+  right: 6px;
+  color: var(--muted);
+  text-align: left;
+  font: 600 11px system-ui;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#grid td[data-label] :is(canvas, iframe) {
+  top: 22px;
+  height: calc(100% - 25px);
+}
+[data-sheet='studio'],
+[data-sheet='signal'],
+[data-sheet='light'] {
+  --channel: clamp(165px, 23vw, 370px);
+}
+:is([data-sheet='signal'], [data-sheet='light'], [data-sheet='studio']) #grid table {
+  width: calc(44px + 3 * var(--channel) + 9 * 90px);
+}
+:is([data-sheet='signal'], [data-sheet='light'], [data-sheet='studio'])
+  #grid
+  thead
+  th:nth-child(n + 2):nth-child(-n + 4) {
+  width: var(--channel);
+}
+[data-sheet='signal'] #grid tbody tr:nth-child(-n + 2) td {
+  height: clamp(86px, 14vh, 150px);
+}
+[data-sheet='signal'] #grid tbody tr:is(:nth-child(3), :nth-child(4)) td {
+  height: 71px;
+}
+[data-sheet='light'] #grid tbody tr:nth-child(-n + 2) td {
+  height: calc(25px + var(--channel) * 0.5625);
+}
+[data-sheet='light'] #grid tbody tr:nth-child(6) td {
+  height: 80px;
+}
+[data-sheet='studio'] #grid tbody tr:first-child td {
+  height: clamp(185px, 30vh, 310px);
+}
+.surface-sheet {
+  --field: clamp(43px, min(5vw, 4.6vh), 72px);
+  --panel: clamp(220px, 24vw, 350px);
+}
+.surface-sheet #grid table {
+  width: calc(44px + var(--panel) + 11 * var(--field));
+}
+.surface-sheet #grid thead th:nth-child(2) {
+  width: var(--panel);
+}
+.surface-sheet #grid tbody tr:first-child td {
+  height: calc(var(--panel) * 0.83);
+}
+.surface-sheet #grid tbody tr:nth-child(n + 4):nth-child(-n + 13) td {
+  height: var(--field);
+}
+#grid td.active canvas.mesh,
+#meshDialog canvas {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+#meshDialog {
+  background: #101933;
+  color: white;
+  width: min(92vw, 88vh);
+  padding: 12px;
+}
+#meshDialog p {
+  margin: 5px;
+  font-size: 13px;
+}
+#meshDialog canvas {
+  display: block;
+  width: 100%;
+}
+[data-sheet] nav {
+  flex-wrap: wrap;
+}
+[data-sheet='kinetic'] {
+  --tile: clamp(48px, min(7vw, calc((100dvh - 310px) / 9)), 104px);
+}
+[data-sheet='kinetic'] #grid table {
+  width: calc(44px + 9 * var(--tile) + 3 * 90px);
+}
+[data-sheet='kinetic'] #grid thead th:nth-child(n + 2):nth-child(-n + 10) {
+  width: var(--tile);
+}
+[data-sheet='kinetic'] #grid tbody tr:nth-child(-n + 9) td {
+  height: var(--tile);
+}
+[data-sheet='kinetic'] #grid td canvas {
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+}
+[data-sheet='kinetic'] #grid td.active canvas {
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+}
+@media (max-width: 800px) {
+  nav a {
+    flex: 1;
+    justify-content: center;
+    font-size: 12px;
+    padding: 7px 3px;
+  }
+  #inspect {
+    display: none;
+  }
+  #devices:not([hidden]) {
+    margin: 6px 0;
+  }
+  [data-sheet] #task {
+    font-size: 13px;
+  }
+}

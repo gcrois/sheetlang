@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night Shift · A SheetLang puzzle game</title>
+  <meta name="description" content="A cat on a roof. A broken radio. Eleven machines to fix before sunrise. Play the 30-second tutorial or tear a hole in a self-mending spreadsheet.">
+  <script>if (new URLSearchParams(location.search).has('example')) location.replace('play.html' + location.search);</script>
+  <link rel="stylesheet" href="night.css">
+  <script type="module" src="night.mjs"></script>
+</head>
+<body>
+  <header><strong>▦ SheetLang</strong><nav><a href="#demos">Demos ↓</a><a href="puzzles/">Play / resume →</a></nav></header>
+  <main>
+    <section class="intro">
+      <div class="story">
+        <div class="tag">00:01 &nbsp; / &nbsp; Rooftop dispatch</div>
+        <h1>Night Shift</h1>
+        <p>Eleven machines broke down at midnight. You’re the new repair crew. Your toolbox is a spreadsheet.</p>
+        <svg viewBox="0 0 240 80" role="img" aria-label="A ginger cat waits by a rooftop radio under a crescent moon" shape-rendering="crispEdges">
+          <defs><pattern id="windows" width="10" height="12" patternUnits="userSpaceOnUse"><path fill="#756dc2" d="M1 2h4v5H1z"/></pattern></defs>
+          <path stroke="#e8e5ff" d="M4 18h4m-2-2v4m84-10h2m65 12h4m-2-2v4m-41 6h2m98-3h2M66 24h2M173 6h2"/>
+          <path fill="#ffe2a0" d="M41 3a15 15 0 1 0 13 22A16 16 0 0 1 41 3"/>
+          <path fill="#342e70" d="M0 80V49h17v8h12V43h18v24h20V39h12v-5h10v5h6v20h28v-9h9v-6h19v8h14v-9h15v16h20V37h12v-4h8v4h9v14h11v29z"/>
+          <path fill="url(#windows)" d="M0 51h17v23H0zm30-6h16v32H30zm40-3h24v35H70zm130 0h28v36h-28z"/>
+          <path fill="#0b0c21" d="M0 70h60v-7h120v5h60v12H0zM82 63V24h2v39zM70 32h26v2H70zm4-6h18v2H74z"/>
+          <path fill="#85f7cf" d="M81 20h4v4h-4zm-9-3h2v6h-2zm20 0h2v6h-2z"/>
+          <g id="cat" fill="#ffb466">
+            <path d="M118 63V49h-4V33h4v4h4v3h8v-3h4v-4h4v16h-4v3h6v4h2v7z"/>
+            <path d="M140 63v-4h10v-9h-4v-4h6v3h2v11h-3v3z"/>
+            <path fill="#211932" d="M119 43h3v4h-3zm11 0h3v4h-3zm-5 4h2v2h-2z"/>
+            <path fill="#ffecd3" d="M119 60h5v3h-5zm9 0h5v3h-5z"/>
+          </g>
+          <path fill="#7469cb" d="M160 63V27h27v41h-4v-5z"/><path fill="#171634" d="M164 63V31h19v32z"/>
+          <path id="door" fill="#ff8d9e" d="M168 35h11v6h-11zm9 14h3v3h-3z"/>
+        </svg>
+      </div>
+      <div class="panel">
+        <div class="tag">30-second tutorial <span id="beat">Beat 0</span></div>
+        <h2>Let the cat in.</h2>
+        <p>The radio sends the door code <b>7 → 2 → 9</b>, one digit per beat. The gold box is broken.</p>
+        <div class="wire">
+          <div>A1 · Radio<b id="radio">7</b></div><span>→</span>
+          <div>B1 · Relay<b id="relay">?</b></div><span>→</span>
+          <div>C1 · Door<b id="lock">–</b></div>
+        </div>
+        <p>A number stays put. A rule like <code>=B1</code> copies what was in B1 <em>one beat ago</em>. The door already uses that rule. What goes in B1?</p>
+        <div id="choices" role="group" aria-label="Patch B1"><button>7</button><button>=A1</button><button>=C1</button></div>
+        <p id="message" role="status">Pick a patch to test it. The cat won’t judge. Much.</p>
+        <a class="play" href="puzzles/">Start the night shift →</a>
+        <p class="tip">Next up: a missing signal on the night train. Follow the gold outline in the first puzzle. Progress saves in this browser. Best with a keyboard.</p>
+      </div>
+    </section>
+    <section id="demos">
+      <div class="tag">Off duty &nbsp; / &nbsp; Standalone demos</div>
+      <h2>What else can a spreadsheet do?</h2>
+      <div class="cards">
+        <a href="play.html?example=loom"><i class="loom"></i><strong>Self-mending loom</strong>Drag a hole through the pattern. Watch the surviving cells stitch it back together.</a>
+        <a href="play.html?example=bloom&amp;view=3d"><i class="bloom"></i><strong>Polar bloom</strong>Drag empty space to spin the globe. Draw on its surface to stir the waves.</a>
+        <a href="play.html?example=echo"><i class="echo"></i><strong>Time reversal</strong>At beat 36 it runs backward without a recording. Reset, then click a square halfway through.</a>
+        <a href="puzzles/?sheet=signal"><i class="signal"></i><strong>Dub reactor</strong>Listen to Output. Set C5 to 0, then 80, and hear the echo stretch.</a>
+        <a href="render/?demo=shader"><i class="shader"></i><strong>Liquid contours</strong>Slide A1 to bend the waves. One cell paints every pixel.</a>
+        <a href="puzzles/?sheet=light"><i class="light"></i><strong>Light leaks</strong>Set C3 to 255 to trap trails of light. No camera needed.</a>
+      </div>
+      <nav><a href="play.html?example=helix&amp;view=3d">3D helix ↗</a><a href="puzzles/?sheet=studio">Control room ↗</a><a href="puzzles/?sheet=kinetic">Pinwheel ↗</a><a href="media/">Media lab ↗</a><a href="play.html">Full playground ↗</a></nav>
+    </section>
+  </main>
+</body>
+</html>

@@ -33,8 +33,8 @@ fn main() {
     let git_branch = git_output(&["rev-parse", "--abbrev-ref", "HEAD"])
         .filter(|s| s != "HEAD")
         .unwrap_or_else(|| "dev".to_string());
-    let git_hash = git_output(&["rev-parse", "--short", "HEAD"])
-        .unwrap_or_else(|| "dev".to_string());
+    let git_hash =
+        git_output(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "dev".to_string());
     let git_dirty = git_output(&["status", "--porcelain"])
         .map(|s| !s.is_empty())
         .unwrap_or(false);

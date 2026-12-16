@@ -1,0 +1,62 @@
+:root { color-scheme: dark; --mint: #89f5cd; --gold: #ffce7b; --line: #393858; --mono: ui-monospace, 'Courier New', monospace }
+* { box-sizing: border-box }
+body { margin: auto; padding: 0 5% 64px; max-width: 1280px; background: radial-gradient(ellipse at 28% 24%, #242052, transparent 51%), #0b0c21; color: #d0cee6; font: 16px/1.5 system-ui, sans-serif }
+header, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px }
+header { justify-content: space-between; padding: 22px 0; border-bottom: 1px solid var(--line) }
+a { color: var(--mint); font-weight: 650; text-decoration: none }
+a:hover { text-decoration: underline }
+a:focus-visible, button:focus-visible { outline: 3px solid white; outline-offset: 4px }
+strong, b, h1, h2 { color: #faf8ff }
+h1, h2, p { margin: 0 }
+h1, h2 { line-height: 1.1; letter-spacing: -.05em }
+h1 { font-size: clamp(3.3rem, 7.6vw, 6.6rem); margin: 12px 0 20px; text-shadow: 0 5px #5841b3 }
+h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin: 12px 0 }
+.intro { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 5%; padding: 44px 0 }
+.story p { font-size: clamp(1.1rem, 2vw, 1.4rem); max-width: 33ch }
+svg { display: block; width: 100%; margin-top: 30px; border-bottom: 3px solid #51498d }
+#cat { transition: transform .8s steps(7) }
+.open #cat { transform: translateX(45px) }
+.open #door { fill: var(--mint) }
+.panel, .cards a { background: #181932; border: 1px solid #424367; border-radius: 18px }
+.panel { padding: clamp(18px, 2.5vw, 32px); box-shadow: 0 7px #090a1b }
+.tag, code, button, .wire { font-family: var(--mono) }
+.tag { color: var(--mint); font-size: .8rem; text-transform: uppercase; letter-spacing: .09em; font-weight: bold }
+#beat { float: right; color: #bbb8db }
+code { color: var(--gold); font-weight: bold }
+.wire, #choices { display: flex; align-items: center; gap: 8px; margin: 16px 0 }
+.wire div, button { flex: 1; text-align: center; background: #222552; padding: 10px 0; border: 1px solid #535794; border-radius: 9px; color: #c6caff; font-size: clamp(.72rem, 1.3vw, .91rem) }
+.wire b { display: block; font-size: 2rem; line-height: 1.25 }
+.wire div:nth-of-type(2) { color: var(--gold); background: #392c2e; border-color: var(--gold) }
+.open #lock, #message { color: var(--mint) }
+button { font-weight: bold; font-size: 1.16rem; cursor: pointer; box-shadow: 0 3px #474979 }
+button:disabled { cursor: wait }
+button:hover:enabled, button[aria-pressed=true] { color: #221e34; background: var(--gold); box-shadow: 0 3px #b67942 }
+#message { min-height: 3em; font-size: .94rem }
+.play { display: block; text-align: center; border-radius: 9px; background: var(--mint); color: #0c1f26; padding: 12px; margin: 12px 0; font-weight: 800 }
+.tip { font-size: .88rem; color: #bbb9d4 }
+#demos { border-top: 1px solid var(--line); padding: 36px 0 0 }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0 }
+.cards a { display: block; overflow: hidden; color: #c7c5df; font-size: .95rem; font-weight: 400; padding: 0 20px 22px }
+.cards a:hover { text-decoration: none; border-color: var(--mint); background: #222141 }
+.cards strong { display: block; font-size: 1.2rem; margin: 16px 0 6px }
+.cards strong::after { content: ' ↗'; color: var(--mint) }
+i { display: block; height: 104px; margin: 0 -20px; background-color: #12112c }
+.loom { background: linear-gradient(45deg,#ffbc65 25%,transparent 25% 75%,#ffbc65 75%) 0 0 / 32px 32px, repeating-conic-gradient(#5549ac 0 25%,#19143b 0 50%) 0 0 / 16px 16px }
+.bloom { background: radial-gradient(circle at 50% 70%,transparent 25px,#16153499 61px,#0e0d28 62px), repeating-conic-gradient(from 35deg at 50% 70%,#ab87fa,#6fe2eb,#6d4cd9,#ab87fa 36deg) }
+.echo { background: repeating-radial-gradient(ellipse at 50% 110%,#171736 0 6px,#83f7ca 7px 9px,#171736 10px 15px) }
+.signal { background: repeating-linear-gradient(90deg,transparent 0 6px,#171730 6px 9px),linear-gradient(13deg,#171730 32%,#ff926e 32%,#ffee98 52%,#171730 52%) }
+.shader { background: repeating-radial-gradient(ellipse at 75% -60%,#182556 0 12px,#55c7ee 13px 14px,#34347a 16px 18px) }
+.light { background: linear-gradient(125deg,#161032 15%,#ff68ae 35%,#7b49ef 40%,#422094 43%,#52efe7 50%,#291961 57%,#12102b 70%) }
+@media (max-width: 820px) {
+  .intro { grid-template-columns: 1fr; gap: 18px; padding: 28px 0 }
+  .story p { max-width: none }
+  svg { width: min(100%, 360px); margin: 10px auto 0 }
+  .cards { grid-template-columns: 1fr 1fr }
+}
+@media (max-width: 540px) {
+  header, nav { font-size: .9rem; gap: 10px }
+  .cards { grid-template-columns: 1fr }
+  .wire { gap: 3px }
+  .tag { letter-spacing: .03em; font-size: .72rem }
+}
+@media (prefers-reduced-motion: reduce) { #cat { transition: none } }
